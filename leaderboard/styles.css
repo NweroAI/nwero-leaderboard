@@ -2640,9 +2640,10 @@ mark.lb-match {
 }
 
 .lb-modal--wide .lb-modal-actions {
+  width: 100%;
   flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .lb-modal--wide .lb-modal-actions .lb-btn {
