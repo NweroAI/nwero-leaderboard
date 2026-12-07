@@ -1,0 +1,25 @@
+name: "🏆 Leaderboard Submission / Отправка результата"
+description: "Submit your single-use signed Nwero achievement code to the global leaderboard"
+title: "[Leaderboard] Submission"
+labels: ["leaderboard"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### 🏆 Отправка результата в глобальный лидерборд Nwero
+        1. Откройте в программе **Настройки → Лидерборд** (`Settings → Leaderboard`).
+        2. Укажите никнейм и нажмите **«Сгенерировать и скопировать код»** — каждый код **одноразовый** и содержит только анонимный хеш игрока, никнейм, счёт и открытые ачивки (без переписки, памяти и личных данных).
+        3. Если вы открыли эту форму по кнопке **«Отправить через GitHub»** из приложения, поле ниже уже заполнено — просто нажмите **Create / Submit new issue**.
+        4. **Без аккаунта GitHub:** отправьте сгенерированный код письмом на `achievementsnwero@gmail.com` (с темой `Leaderboard`).
+
+        ---
+        **English:** Generate a single-use signed code in **Settings → Leaderboard** inside Nwero, paste it below (if not pre-filled automatically), and submit this Issue. Alternatively, email your signed code to `achievementsnwero@gmail.com` with `Leaderboard` in the subject line.
+
+  - type: input
+    id: code
+    attributes:
+      label: "Signed Achievement Code / Подписанный код результата"
+      description: "Одноразовый подписанный код из Nwero (`<payload>.<signature>`) / Single-use signed code exported from Nwero"
+      placeholder: "eyJ...0123456789abcdef"
+    validations:
+      required: true

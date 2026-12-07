@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';"
+    />
+    <meta
+      name="description"
+      content="Nwero Achievements Leaderboard — глобальный интерактивный рейтинг достижений Neuro (52 ачивки, 90 уровней)."
+    />
+    <title>Nwero Leaderboard — Глобальный рейтинг достижений</title>
+    <link rel="icon" type="image/webp" href="./assets/icons/px-emoji-trophy.webp" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="lb-page">
+    <div class="lb-root">
+      <div class="lb-container">
+        <header class="lb-hero" data-testid="lb-hero">
+          <span class="lb-hero-bracket lb-hero-bracket--tl" aria-hidden="true"></span>
+          <span class="lb-hero-bracket lb-hero-bracket--tr" aria-hidden="true"></span>
+          <span class="lb-hero-bracket lb-hero-bracket--bl" aria-hidden="true"></span>
+          <span class="lb-hero-bracket lb-hero-bracket--br" aria-hidden="true"></span>
+
+          <div class="lb-hero-top">
+            <div class="lb-hud-tag">
+              <span class="lb-status-dot" aria-hidden="true"></span>
+              <span id="lb-hud-label">SYS // NWERO LEADERBOARD</span>
+            </div>
+            <div class="lb-hero-controls">
+              <button
+                type="button"
+                id="lb-hero-refresh"
+                class="lb-btn lb-btn--sm lb-btn-refresh"
+                aria-label="Обновить таблицу лидеров"
+              >
+                ↻ Обновить
+              </button>
+              <button
+                type="button"
+                id="lb-theme-toggle"
+                class="lb-btn lb-btn--sm lb-theme-toggle"
+                aria-label="Переключить тему"
+              >
+                ☀ Светлая
+              </button>
+              <button
+                type="button"
+                id="lb-lang-toggle"
+                class="lb-btn lb-btn--sm lb-lang-toggle"
+                aria-label="Switch language / Переключить язык"
+              >
+                RU / EN
+              </button>
+            </div>
+          </div>
+
+          <div class="lb-hero-inner">
+            <h1 id="lb-hero-title" class="lb-hero-title">NWERO LEADERBOARD</h1>
+            <p id="lb-hero-subtitle" class="lb-hero-subtitle">
+              Глобальный рейтинг достижений Neuro · 52 ачивки · 90 уровней
+            </p>
+            <div class="lb-hero-actions">
+              <a
+                id="lb-hero-github"
+                class="lb-btn lb-btn--primary lb-btn--github"
+                href="https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Отправить через GitHub
+              </a>
+              <a
+                id="lb-hero-email"
+                class="lb-btn lb-btn--email"
+                href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Nwero"
+              >
+                Отправить по почте
+              </a>
+              <button
+                type="button"
+                id="lb-hero-demo-btn"
+                class="lb-btn lb-btn--ghost"
+                data-action="toggle-demo"
+                aria-pressed="false"
+              >
+                Посмотреть демо-лидерборд
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div class="lb-divider" aria-hidden="true">
+          <span class="lb-divider-line lb-divider-line--left"></span>
+          <span class="lb-divider-ticks"><i></i><i></i><i></i></span>
+          <span class="lb-divider-diamond"></span>
+          <span class="lb-divider-ticks"><i></i><i></i><i></i></span>
+          <span class="lb-divider-line lb-divider-line--right"></span>
+        </div>
+
+        <div id="lb-banners-slot" hidden style="display: none"></div>
+
+        <section
+          id="lb-cta-card"
+          class="lb-export-card lb-export-card--cta"
+          aria-labelledby="lb-cta-heading"
+          data-testid="lb-export-cta"
+        >
+          <div class="lb-export-head">
+            <div>
+              <h2 id="lb-cta-heading" class="lb-export-title">Как попасть в лидерборд</h2>
+              <p id="lb-cta-subtitle" class="lb-export-subtitle">
+                Экспортируйте одноразовый подписанный код в приложении Neuro и отправьте его через GitHub Issue или почту.
+              </p>
+            </div>
+            <span id="lb-cta-badge" class="lb-export-badge">NO ACCOUNT NEEDED</span>
+          </div>
+          <ol id="lb-cta-steps" class="lb-export-steps">
+            <li class="lb-export-step">
+              <span class="lb-export-step-num">1</span>
+              <span>Откройте <strong>Настройки → Лидерборд</strong> в приложении Neuro и укажите никнейм.</span>
+            </li>
+            <li class="lb-export-step">
+              <span class="lb-export-step-num">2</span>
+              <span>Нажмите <strong>«Сгенерировать и скопировать код»</strong> (одноразовая подпись HMAC).</span>
+            </li>
+            <li class="lb-export-step">
+              <span class="lb-export-step-num">3</span>
+              <span>Отправьте код через <strong>GitHub Issue</strong> или на <code>achievementsnwero@gmail.com</code>.</span>
+            </li>
+          </ol>
+          <div class="lb-export-actions">
+            <a
+              id="lb-cta-github"
+              class="lb-btn lb-btn--primary lb-btn--github"
+              href="https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Отправить через GitHub
+            </a>
+            <a
+              id="lb-cta-email"
+              class="lb-btn lb-btn--email"
+              href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Nwero"
+            >
+              Отправить по почте
+            </a>
+          </div>
+        </section>
+
+        <main
+          id="lb-main"
+          class="lb-main-flow"
+          aria-live="off"
+          style="display: flex; flex-direction: column; gap: inherit"
+        >
+          <section
+            class="lb-skeleton"
+            aria-busy="true"
+            aria-label="Загрузка таблицы лидеров"
+            data-testid="lb-skeleton"
+          >
+            <div class="lb-skeleton-stats">
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+            </div>
+            <div class="lb-skeleton-podium">
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+            </div>
+            <div class="lb-skeleton-list">
+              <div class="lb-skeleton-row"></div>
+              <div class="lb-skeleton-row"></div>
+              <div class="lb-skeleton-row"></div>
+              <div class="lb-skeleton-row"></div>
+            </div>
+          </section>
+        </main>
+
+        <footer class="lb-footer">
+          <span id="lb-footer-copy">NWERO ACHIEVEMENTS LEADERBOARD // PRIVACY-FIRST SIGNED SNAPSHOTS</span>
+          <div class="lb-footer-links">
+            <a
+              id="lb-footer-repo"
+              href="https://github.com/NweroAI/nwero-leaderboard"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub Репозиторий
+            </a>
+            <a
+              id="lb-footer-submit"
+              href="https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Отправить код (Issue)
+            </a>
+            <a
+              id="lb-footer-email"
+              href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Nwero"
+            >
+              achievementsnwero@gmail.com
+            </a>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <div id="lb-drawer-root"></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
