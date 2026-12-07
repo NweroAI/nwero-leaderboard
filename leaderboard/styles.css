@@ -2624,3 +2624,66 @@ mark.lb-match {
     flex: 1 1 auto;
   }
 }
+
+/* Styled No-Mail-Client Notification Modal */
+.lb-no-mail-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 12px;
+  background: var(--code-bg);
+  border: 2px solid var(--border-strong);
+}
+
+.lb-no-mail-art {
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  display: block;
+  border: 2px solid var(--frame);
+  background: var(--surface-2);
+}
+
+.lb-no-mail-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lb-no-mail-lead {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lb-no-mail-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.lb-no-mail-addr {
+  display: inline-block;
+  padding: 3px 8px;
+  background: var(--surface-2);
+  border: 2px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-1);
+  overflow-wrap: anywhere;
+  width: fit-content;
+}
+
+@media (max-width: 480px) {
+  .lb-no-mail-card {
+    grid-template-columns: 1fr;
+  }
+  .lb-no-mail-art {
+    width: 96px;
+    height: 96px;
+  }
+}

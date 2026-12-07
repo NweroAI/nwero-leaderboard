@@ -246,6 +246,14 @@ const I18N = Object.freeze({
     devCopyCommand: 'Копировать команду',
     devCopiedFlash: 'Скопировано!',
     devSignError: 'Не удалось подписать команду разработчика.',
+    noMailModalTitle: '✦ Почтовый клиент не найден',
+    noMailLead: 'Похоже, на вашем ПК не установлен почтовый клиент',
+    noMailSub:
+      'В Windows не назначена программа для ссылок mailto: (например, Outlook или Thunderbird), поэтому отправка напрямую не сработала. Отправьте код через Gmail в браузере или скопируйте адрес вручную:',
+    noMailOpenGmail: 'Открыть Gmail в браузере ↗',
+    noMailCopyAddr: 'Скопировать адрес',
+    noMailCopiedAddr: 'Адрес скопирован!',
+    noMailTrySystem: 'Всё равно открыть mailto:',
     footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · ПРИВАТНЫЕ ПОДПИСАННЫЕ СНИМКИ',
     footerRepo: 'GitHub Репозиторий',
     footerSubmit: 'Отправить код (Issue)',
@@ -451,6 +459,14 @@ const I18N = Object.freeze({
     devCopyCommand: 'Copy Command',
     devCopiedFlash: 'Copied!',
     devSignError: 'Could not sign developer moderation command.',
+    noMailModalTitle: '✦ No Mail Client Installed',
+    noMailLead: 'No desktop mail client is configured on this device',
+    noMailSub:
+      'Your system has no default handler for mailto: links (such as Outlook or Thunderbird), so launching an email app did not work. Use Gmail in your browser or copy the address manually:',
+    noMailOpenGmail: 'Open Gmail in Browser ↗',
+    noMailCopyAddr: 'Copy Address',
+    noMailCopiedAddr: 'Address copied!',
+    noMailTrySystem: 'Try mailto: anyway',
     footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · PRIVACY-FIRST SIGNED SNAPSHOTS',
     footerRepo: 'GitHub Repository',
     footerSubmit: 'Submit Code (Issue)',
@@ -1368,6 +1384,17 @@ function openDevAuthModal(triggerEl = null) {
   renderModal();
 }
 
+function openNoMailClientModal({ mailtoUrl = EMAIL_SUBMIT_URL, gmailUrl = GMAIL_SUBMIT_URL, triggerEl = null } = {}) {
+  state.modalTriggerEl = triggerEl || document.activeElement;
+  state.activeModal = {
+    type: 'no-mail',
+    mailtoUrl,
+    gmailUrl,
+    copied: false,
+  };
+  renderModal();
+}
+
 function openDevActionModal(op, rec, triggerEl = null) {
   if (!state.devUnlocked || !state.devPassword || !rec) return;
   state.modalTriggerEl = triggerEl || document.activeElement;
@@ -1821,6 +1848,91 @@ function renderModal() {
         ),
       ];
     }
+  } else if (modal.type === 'no-mail') {
+    titleText = tr.noMailModalTitle;
+    testId = 'lb-no-mail-modal';
+
+    const copyStatusEl = el(
+      'span',
+      {
+        className: 'lb-copy-status',
+        role: 'status',
+        'aria-live': 'polite',
+      },
+      modal.copied ? tr.noMailCopiedAddr : ''
+    );
+
+    const artImg = el('img', {
+      className: 'lb-no-mail-art',
+      src: './assets/no-mail-client.webp',
+      alt: 'Neuro',
+      width: 112,
+      height: 112,
+    });
+
+    const card = el(
+      'div',
+      { className: 'lb-no-mail-card' },
+      artImg,
+      el(
+        'div',
+        { className: 'lb-no-mail-copy' },
+        el('p', { className: 'lb-no-mail-lead' }, tr.noMailLead),
+        el('p', { className: 'lb-no-mail-sub' }, tr.noMailSub),
+        el('code', { className: 'lb-no-mail-addr', raw: true }, 'achievementsnwero@gmail.com')
+      )
+    );
+
+    bodyNodes = [
+      card,
+      el(
+        'div',
+        { className: 'lb-modal-actions' },
+        copyStatusEl,
+        el(
+          'a',
+          {
+            className: 'lb-btn lb-btn--sm lb-btn--primary',
+            href: modal.gmailUrl || GMAIL_SUBMIT_URL,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            dataset: { testid: 'lb-no-mail-gmail' },
+          },
+          tr.noMailOpenGmail
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'lb-btn lb-btn--sm',
+            dataset: { testid: 'lb-no-mail-copy' },
+            onClick: async () => {
+              const ok = await safeCopyToClipboard('achievementsnwero@gmail.com');
+              modal.copied = ok;
+              copyStatusEl.textContent = ok ? tr.noMailCopiedAddr : '';
+            },
+          },
+          tr.noMailCopyAddr
+        ),
+        el(
+          'a',
+          {
+            className: 'lb-btn lb-btn--sm lb-btn--ghost',
+            href: modal.mailtoUrl || EMAIL_SUBMIT_URL,
+          },
+          tr.noMailTrySystem
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'lb-btn lb-btn--sm lb-btn--ghost',
+            onClick: () => closeModal(),
+          },
+          tr.devClose
+        )
+      ),
+    ];
   }
 
   const dialogEl = el(
@@ -3422,6 +3534,18 @@ const onLangClick = () => {
   applyLang(state.lang === 'ru' ? 'en' : 'ru', true);
 };
 
+const onNoMailLinkClick = (event) => {
+  if (event && typeof event.preventDefault === 'function') {
+    event.preventDefault();
+  }
+  const code = state.myProfile?.code || '';
+  openNoMailClientModal({
+    mailtoUrl: event?.currentTarget?.getAttribute('href') || EMAIL_SUBMIT_URL,
+    gmailUrl: code ? buildPrefilledEmailSubmitUrl(code) : GMAIL_SUBMIT_URL,
+    triggerEl: event?.currentTarget || null,
+  });
+};
+
 const onDevToggleClick = (event) => {
   openDevAuthModal(event.currentTarget);
 };
@@ -3480,6 +3604,12 @@ async function initApp() {
   const devBtn = document.getElementById('lb-dev-toggle');
   devBtn?.removeEventListener('click', onDevToggleClick);
   devBtn?.addEventListener('click', onDevToggleClick);
+
+  for (const emailId of ['lb-hero-email', 'lb-cta-email', 'lb-footer-email']) {
+    const emailEl = document.getElementById(emailId);
+    emailEl?.removeEventListener('click', onNoMailLinkClick);
+    emailEl?.addEventListener('click', onNoMailLinkClick);
+  }
 
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: light)');
