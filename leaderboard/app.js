@@ -1866,8 +1866,8 @@ function renderModal() {
       className: 'lb-no-mail-art',
       src: './assets/no-mail-client.webp',
       alt: 'Neuro',
-      width: 112,
-      height: 112,
+      width: 128,
+      height: 128,
     });
 
     const card = el(
@@ -1879,7 +1879,12 @@ function renderModal() {
         { className: 'lb-no-mail-copy' },
         el('p', { className: 'lb-no-mail-lead' }, tr.noMailLead),
         el('p', { className: 'lb-no-mail-sub' }, tr.noMailSub),
-        el('code', { className: 'lb-no-mail-addr', raw: true }, 'achievementsnwero@gmail.com')
+        el(
+          'div',
+          { className: 'lb-no-mail-addr-row' },
+          el('code', { className: 'lb-no-mail-addr', raw: true }, 'achievementsnwero@gmail.com'),
+          copyStatusEl
+        )
       )
     );
 
@@ -1888,7 +1893,6 @@ function renderModal() {
       el(
         'div',
         { className: 'lb-modal-actions' },
-        copyStatusEl,
         el(
           'a',
           {
@@ -1938,7 +1942,7 @@ function renderModal() {
   const dialogEl = el(
     'div',
     {
-      className: 'lb-modal',
+      className: modal.type === 'no-mail' ? 'lb-modal lb-modal--wide' : 'lb-modal',
       role: 'dialog',
       'aria-modal': 'true',
       'aria-labelledby': 'lb-modal-title',

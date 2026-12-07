@@ -2626,19 +2626,39 @@ mark.lb-match {
 }
 
 /* Styled No-Mail-Client Notification Modal */
+.lb-modal--wide {
+  width: min(800px, 100%);
+}
+
+.lb-modal--wide .lb-modal-title {
+  font-size: 15px;
+}
+
+.lb-modal--wide .lb-modal-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lb-modal--wide .lb-modal-actions .lb-btn {
+  white-space: nowrap;
+  font-size: 12.5px;
+  padding: 8px 13px;
+}
+
 .lb-no-mail-card {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
-  padding: 12px;
+  padding: 16px;
   background: var(--code-bg);
   border: 2px solid var(--border-strong);
 }
 
 .lb-no-mail-art {
-  width: 112px;
-  height: 112px;
+  width: 128px;
+  height: 128px;
   object-fit: cover;
   display: block;
   border: 2px solid var(--frame);
@@ -2648,34 +2668,52 @@ mark.lb-match {
 .lb-no-mail-copy {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
 .lb-no-mail-lead {
   margin: 0;
-  font-size: 13px;
+  font-size: 16px;
+  line-height: 1.35;
   font-weight: 700;
   color: var(--text);
 }
 
 .lb-no-mail-sub {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--text-3);
+}
+
+.lb-no-mail-addr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lb-no-mail-addr-row .lb-copy-status {
+  margin-right: 0;
 }
 
 .lb-no-mail-addr {
   display: inline-block;
-  padding: 3px 8px;
+  padding: 4px 10px;
   background: var(--surface-2);
   border: 2px solid var(--border-strong);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--accent-1);
   overflow-wrap: anywhere;
   width: fit-content;
+}
+
+@media (max-width: 740px) {
+  .lb-modal--wide .lb-modal-actions {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 480px) {
@@ -2683,7 +2721,7 @@ mark.lb-match {
     grid-template-columns: 1fr;
   }
   .lb-no-mail-art {
-    width: 96px;
-    height: 96px;
+    width: 104px;
+    height: 104px;
   }
 }
