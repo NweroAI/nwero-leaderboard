@@ -254,6 +254,7 @@ const I18N = Object.freeze({
     noMailCopyAddr: 'Скопировать адрес',
     noMailCopiedAddr: 'Адрес скопирован!',
     noMailTrySystem: 'Всё равно открыть mailto:',
+    noMailOr: 'или',
     footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · ПРИВАТНЫЕ ПОДПИСАННЫЕ СНИМКИ',
     footerRepo: 'GitHub Репозиторий',
     footerSubmit: 'Отправить код (Issue)',
@@ -467,6 +468,7 @@ const I18N = Object.freeze({
     noMailCopyAddr: 'Copy Address',
     noMailCopiedAddr: 'Address copied!',
     noMailTrySystem: 'Try mailto: anyway',
+    noMailOr: 'or',
     footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · PRIVACY-FIRST SIGNED SNAPSHOTS',
     footerRepo: 'GitHub Repository',
     footerSubmit: 'Submit Code (Issue)',
@@ -1904,6 +1906,7 @@ function renderModal() {
           },
           tr.noMailOpenGmail
         ),
+        el('span', { className: 'lb-no-mail-or', 'aria-hidden': 'true' }, tr.noMailOr),
         el(
           'button',
           {
@@ -1918,6 +1921,7 @@ function renderModal() {
           },
           tr.noMailCopyAddr
         ),
+        el('span', { className: 'lb-no-mail-or', 'aria-hidden': 'true' }, tr.noMailOr),
         el(
           'a',
           {

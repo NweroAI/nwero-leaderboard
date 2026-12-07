@@ -2627,7 +2627,7 @@ mark.lb-match {
 
 /* Styled No-Mail-Client Notification Modal */
 .lb-modal--wide {
-  width: min(880px, 100%);
+  width: min(920px, 100%);
 }
 
 .lb-modal--wide .lb-modal-title {
@@ -2642,15 +2642,32 @@ mark.lb-match {
 .lb-modal--wide .lb-modal-actions {
   width: 100%;
   flex-wrap: nowrap;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
 }
 
 .lb-modal--wide .lb-modal-actions .lb-btn {
   white-space: nowrap;
   flex: 0 0 auto;
   font-size: 13px;
-  padding: 9px 13px;
+  padding: 9px 12px;
+}
+
+.lb-no-mail-or {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 42px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 2px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-3);
+  user-select: none;
 }
 
 .lb-no-mail-card {
@@ -2719,11 +2736,16 @@ mark.lb-match {
 
 @media (max-width: 840px) {
   .lb-modal--wide .lb-modal-actions {
-    gap: 6px;
+    gap: 5px;
   }
   .lb-modal--wide .lb-modal-actions .lb-btn {
-    font-size: 12px;
-    padding: 8px 9px;
+    font-size: 11.5px;
+    padding: 8px 8px;
+  }
+  .lb-no-mail-or {
+    min-width: 32px;
+    padding: 6px 6px;
+    font-size: 11.5px;
   }
 }
 
