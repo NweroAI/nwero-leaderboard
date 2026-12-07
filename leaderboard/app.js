@@ -664,10 +664,10 @@ function buildPrefilledGithubSubmitUrl(code, title = '') {
 
 function buildPrefilledEmailSubmitUrl(code) {
   const subject = '[Leaderboard Submission] Neuro';
-  const body = code ? `${code}\n` : '';
-  return `mailto:achievementsnwero@gmail.com?subject=${encodeURIComponent(subject)}${
-    body ? `&body=${encodeURIComponent(body)}` : ''
-  }`;
+  const body = code ? `Neuro Leaderboard Single-Use Submission Code:\n\n${code}\n` : '';
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    'achievementsnwero@gmail.com'
+  )}&su=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
 }
 
 function createAchievementSprite(ach, { className = '', size = 28, alt = '' } = {}) {
@@ -1278,6 +1278,8 @@ function renderProfileCard() {
         {
           className: 'lb-btn lb-btn--email',
           href: buildPrefilledEmailSubmitUrl(code),
+          target: '_blank',
+          rel: 'noopener noreferrer',
           dataset: { testid: 'lb-profile-submit-email' },
         },
         tr.profileSubmitCodeEmail
