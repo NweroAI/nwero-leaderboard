@@ -40,6 +40,7 @@ const STORAGE_KEYS = Object.freeze({
 const FETCH_TIMEOUT_MS = 8000;
 const PID_HASH_RE = /^[0-9a-f]{16}$/;
 const PUBLIC_CATALOG = Object.freeze(CATALOG.filter((ach) => !ach.secret));
+const PUBLIC_ID_SET = new Set(PUBLIC_CATALOG.map((ach) => ach.id));
 
 const I18N = Object.freeze({
   ru: {
@@ -456,7 +457,6 @@ const I18N = Object.freeze({
 
 const FILTER_CHIP_KEYS = Object.freeze([
   'platinum',
-  'secret',
   'ultra',
   'rare',
   'multilevel',
@@ -2878,7 +2878,7 @@ function buildDrawerGroupsNodes(rec, rarityMap, { isOwnProfile = false } = {}) {
   const sections = [];
 
   for (const groupName of CANONICAL_GROUPS) {
-    const groupCatalog = CATALOG.filter((a) => a.group === groupName);
+    const groupCatalog = CATALOG.filter((a) => a.group === groupName && (isOwnProfile || !a.secret));
     const unlockedInGroup = groupCatalog.filter((a) => unlockedSet.has(a.id)).length;
     const visibleItems = groupCatalog.filter((ach) => {
       const isOpen = unlockedSet.has(ach.id);
@@ -2935,9 +2935,12 @@ function renderDrawer() {
   const rank = typeof rec.globalRank === 'number' ? rec.globalRank : null;
   const isYou = Boolean(state.myPidHash && rec.pidHash === state.myPidHash);
   const isOwnProfile = Boolean(state.myProfile && rec.pidHash === state.myProfile.pidHash);
-  const unlockedCount = rec.a.length;
-  const lockedCount = TOTAL_ACHIEVEMENTS - unlockedCount;
-  const pct = Math.round((unlockedCount / TOTAL_ACHIEVEMENTS) * 100);
+  const visibleTotal = isOwnProfile ? TOTAL_ACHIEVEMENTS : PUBLIC_CATALOG.length;
+  const unlockedCount = isOwnProfile
+    ? rec.a.length
+    : rec.a.filter((id) => PUBLIC_ID_SET.has(id)).length;
+  const lockedCount = visibleTotal - unlockedCount;
+  const pct = Math.round((unlockedCount / visibleTotal) * 100);
   const lvTotal = typeof rec.totalLevels === 'number' ? rec.totalLevels : totalLevels(rec.a, rec.lv);
   const secTotal = secretCount(rec.a);
   const breakdown = computeScoreBreakdown(rec.a, rec.lv);
@@ -2973,7 +2976,7 @@ function renderDrawer() {
       'aria-pressed': state.drawerFilter === 'all' ? 'true' : 'false',
       onClick: () => setDrawerTab('all'),
     },
-    tr.drawerAll(TOTAL_ACHIEVEMENTS)
+    tr.drawerAll(visibleTotal)
   );
   filterButtons.unlocked = el(
     'button',
@@ -3094,7 +3097,7 @@ function renderDrawer() {
         el(
           'div',
           { className: 'lb-kpi' },
-          el('span', { className: 'lb-kpi-val' }, `${unlockedCount}/${TOTAL_ACHIEVEMENTS}`),
+          el('span', { className: 'lb-kpi-val' }, `${unlockedCount}/${visibleTotal}`),
           el('span', { className: 'lb-kpi-label' }, tr.kpiAch(pct))
         ),
         el(
@@ -3103,12 +3106,14 @@ function renderDrawer() {
           el('span', { className: 'lb-kpi-val' }, `${lvTotal}/${TOTAL_LEVELS}`),
           el('span', { className: 'lb-kpi-label' }, tr.kpiLevels)
         ),
-        el(
-          'div',
-          { className: 'lb-kpi' },
-          el('span', { className: 'lb-kpi-val' }, `${secTotal}/${TOTAL_SECRETS}`),
-          el('span', { className: 'lb-kpi-label' }, tr.kpiSecrets)
-        )
+        isOwnProfile
+          ? el(
+              'div',
+              { className: 'lb-kpi' },
+              el('span', { className: 'lb-kpi-val' }, `${secTotal}/${TOTAL_SECRETS}`),
+              el('span', { className: 'lb-kpi-label' }, tr.kpiSecrets)
+            )
+          : null
       ),
       el(
         'div',
@@ -3125,12 +3130,14 @@ function renderDrawer() {
           el('span', { className: 'lb-breakdown-label' }, tr.bdLevels),
           el('span', { className: 'lb-breakdown-val' }, `+${formatInt(breakdown.levels)}`)
         ),
-        el(
-          'div',
-          { className: 'lb-breakdown-item' },
-          el('span', { className: 'lb-breakdown-label' }, tr.bdSecret),
-          el('span', { className: 'lb-breakdown-val' }, `+${formatInt(breakdown.secret)}`)
-        ),
+        isOwnProfile
+          ? el(
+              'div',
+              { className: 'lb-breakdown-item' },
+              el('span', { className: 'lb-breakdown-label' }, tr.bdSecret),
+              el('span', { className: 'lb-breakdown-val' }, `+${formatInt(breakdown.secret)}`)
+            )
+          : null,
         el(
           'div',
           { className: 'lb-breakdown-item' },
