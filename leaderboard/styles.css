@@ -63,6 +63,7 @@
   --motion-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
 
   --backdrop: rgba(0, 0, 0, 0.65);
+  --rank-1-color: var(--warning);
 }
 
 :root[data-theme='light'] {
@@ -106,6 +107,7 @@
   --info-soft: rgba(124, 83, 163, 0.09);
 
   --backdrop: rgba(29, 26, 33, 0.52);
+  --rank-1-color: #8a6209;
 }
 
 /* ==========================================================================
@@ -1034,9 +1036,9 @@ mark.lb-match {
 }
 
 .lb-podium-card--1 .lb-podium-rank {
-  border-color: var(--warning);
+  border-color: var(--rank-1-color);
   background: var(--warning-soft);
-  color: var(--warning);
+  color: var(--rank-1-color);
 }
 
 .lb-podium-card--2 .lb-podium-rank {
@@ -1083,7 +1085,7 @@ mark.lb-match {
 }
 
 .lb-podium-card--1 .lb-podium-score {
-  color: var(--warning);
+  color: var(--rank-1-color);
 }
 
 .lb-podium-score-label {
@@ -1351,9 +1353,9 @@ mark.lb-match {
 }
 
 .lb-rank-badge--1 {
-  border-color: var(--warning);
+  border-color: var(--rank-1-color);
   background: var(--warning-soft);
-  color: var(--warning);
+  color: var(--rank-1-color);
 }
 
 .lb-rank-badge--2 {
@@ -2503,9 +2505,23 @@ mark.lb-match {
     justify-content: flex-start;
   }
 
+  .lb-sort-wrap {
+    width: 100%;
+  }
+
   .lb-sort-select {
-    min-width: 140px;
+    min-width: 0;
+    width: 100%;
     flex: 1 1 auto;
+  }
+
+  .lb-filter-group {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .lb-toolbar-filters .lb-select {
+    width: 100%;
   }
 
   /* Transform leaderboard table into crisp square mobile cards */
