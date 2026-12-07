@@ -19,15 +19,10 @@
     <div class="lb-root">
       <div class="lb-container">
         <header class="lb-hero" data-testid="lb-hero">
-          <span class="lb-hero-bracket lb-hero-bracket--tl" aria-hidden="true"></span>
-          <span class="lb-hero-bracket lb-hero-bracket--tr" aria-hidden="true"></span>
-          <span class="lb-hero-bracket lb-hero-bracket--bl" aria-hidden="true"></span>
-          <span class="lb-hero-bracket lb-hero-bracket--br" aria-hidden="true"></span>
-
           <div class="lb-hero-top">
             <div class="lb-hud-tag">
-              <span class="lb-status-dot" aria-hidden="true"></span>
-              <span id="lb-hud-label">SYS // NEURO LEADERBOARD</span>
+              <span class="lb-brand-star" aria-hidden="true">✦</span>
+              <span id="lb-hud-label">NEURO // ЛИДЕРБОРД</span>
             </div>
             <div class="lb-hero-controls">
               <button
@@ -42,7 +37,8 @@
                 type="button"
                 id="lb-theme-toggle"
                 class="lb-btn lb-btn--sm lb-theme-toggle"
-                aria-label="Переключить тему"
+                aria-label="Переключить тему оформления"
+                aria-pressed="false"
               >
                 ☀ Светлая
               </button>
@@ -58,10 +54,12 @@
           </div>
 
           <div class="lb-hero-inner">
-            <h1 id="lb-hero-title" class="lb-hero-title">NEURO LEADERBOARD</h1>
-            <p id="lb-hero-subtitle" class="lb-hero-subtitle">
-              Глобальный рейтинг достижений Neuro · 52 ачивки · 90 уровней
-            </p>
+            <div class="lb-hero-copy">
+              <h1 id="lb-hero-title" class="lb-hero-title">NEURO LEADERBOARD</h1>
+              <p id="lb-hero-subtitle" class="lb-hero-subtitle">
+                Глобальный рейтинг достижений Neuro · 52 ачивки · 90 уровней
+              </p>
+            </div>
             <div class="lb-hero-actions">
               <a
                 id="lb-hero-github"
@@ -75,32 +73,48 @@
               <a
                 id="lb-hero-email"
                 class="lb-btn lb-btn--email"
-                href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Nwero"
+                href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Neuro"
               >
                 Отправить по почте
               </a>
-              <button
-                type="button"
-                id="lb-hero-demo-btn"
-                class="lb-btn lb-btn--ghost"
-                data-action="toggle-demo"
-                aria-pressed="false"
-              >
-                Посмотреть демо-лидерборд
-              </button>
             </div>
           </div>
         </header>
 
-        <div class="lb-divider" aria-hidden="true">
-          <span class="lb-divider-line lb-divider-line--left"></span>
-          <span class="lb-divider-ticks"><i></i><i></i><i></i></span>
-          <span class="lb-divider-diamond"></span>
-          <span class="lb-divider-ticks"><i></i><i></i><i></i></span>
-          <span class="lb-divider-line lb-divider-line--right"></span>
-        </div>
-
         <div id="lb-banners-slot" hidden style="display: none"></div>
+        <div id="lb-dev-slot" hidden style="display: none"></div>
+        <div id="lb-profile-slot"></div>
+
+        <main
+          id="lb-main"
+          class="lb-main-flow"
+          aria-live="off"
+        >
+          <section
+            class="lb-skeleton"
+            aria-busy="true"
+            aria-label="Загрузка таблицы лидеров"
+            data-testid="lb-skeleton"
+          >
+            <div class="lb-skeleton-stats">
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+            </div>
+            <div class="lb-skeleton-podium">
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+              <div class="lb-skeleton-card"></div>
+            </div>
+            <div class="lb-skeleton-list">
+              <div class="lb-skeleton-row"></div>
+              <div class="lb-skeleton-row"></div>
+              <div class="lb-skeleton-row"></div>
+              <div class="lb-skeleton-row"></div>
+            </div>
+          </section>
+        </main>
 
         <section
           id="lb-cta-card"
@@ -115,7 +129,7 @@
                 Экспортируйте одноразовый подписанный код в приложении Neuro и отправьте его через GitHub Issue или почту.
               </p>
             </div>
-            <span id="lb-cta-badge" class="lb-export-badge">NO ACCOUNT NEEDED</span>
+            <span id="lb-cta-badge" class="lb-export-badge">БЕЗ АККАУНТА</span>
           </div>
           <ol id="lb-cta-steps" class="lb-export-steps">
             <li class="lb-export-step">
@@ -144,47 +158,15 @@
             <a
               id="lb-cta-email"
               class="lb-btn lb-btn--email"
-              href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Nwero"
+              href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Neuro"
             >
               Отправить по почте
             </a>
           </div>
         </section>
 
-        <main
-          id="lb-main"
-          class="lb-main-flow"
-          aria-live="off"
-          style="display: flex; flex-direction: column; gap: inherit"
-        >
-          <section
-            class="lb-skeleton"
-            aria-busy="true"
-            aria-label="Загрузка таблицы лидеров"
-            data-testid="lb-skeleton"
-          >
-            <div class="lb-skeleton-stats">
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-            </div>
-            <div class="lb-skeleton-podium">
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-            </div>
-            <div class="lb-skeleton-list">
-              <div class="lb-skeleton-row"></div>
-              <div class="lb-skeleton-row"></div>
-              <div class="lb-skeleton-row"></div>
-              <div class="lb-skeleton-row"></div>
-            </div>
-          </section>
-        </main>
-
         <footer class="lb-footer">
-          <span id="lb-footer-copy">NEURO ACHIEVEMENTS LEADERBOARD // PRIVACY-FIRST SIGNED SNAPSHOTS</span>
+          <span id="lb-footer-copy">NEURO ACHIEVEMENTS LEADERBOARD · ПРИВАТНЫЕ ПОДПИСАННЫЕ СНИМКИ</span>
           <div class="lb-footer-links">
             <a
               id="lb-footer-repo"
@@ -204,16 +186,27 @@
             </a>
             <a
               id="lb-footer-email"
-              href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Nwero"
+              href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Neuro"
             >
               achievementsnwero@gmail.com
             </a>
+            <button
+              type="button"
+              id="lb-dev-toggle"
+              class="lb-btn lb-btn--sm lb-btn--ghost lb-dev-toggle"
+              aria-label="Режим разработчика"
+              aria-pressed="false"
+              data-testid="lb-dev-toggle"
+            >
+              ⚙ Dev
+            </button>
           </div>
         </footer>
       </div>
     </div>
 
     <div id="lb-drawer-root"></div>
+    <div id="lb-modal-root"></div>
 
     <script type="module" src="./app.js"></script>
   </body>

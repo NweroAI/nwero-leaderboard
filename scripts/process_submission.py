@@ -347,6 +347,7 @@ def process_submission(
     issue_number: int,
     issue_body: str,
     secret: str,
+    admin_password: str = "",
     github_client: GitHubClientProtocol,
     git_committer: GitCommitterProtocol,
     repo_root: Path = REPO_ROOT,
@@ -369,17 +370,6 @@ def process_submission(
         LOGGER.info("Issue #%d state is %r (not 'open'); returning early.", issue_number, issue.get("state"))
         return SubmissionResult(accepted=False, reason="issue_not_open", skipped_closed=True)
 
-    if not active_codec.is_secret_configured(secret):
-        LOGGER.error("LEADERBOARD_SECRET is not configured on the runner.")
-        return _reject_issue(
-            github_client,
-            issue_number,
-            reason="secret_not_configured",
-            ru_message="Секрет проверки подписей на сервере ещё не настроен администратором репозитория.",
-            en_message="Server-side leaderboard verification secret is not configured yet.",
-        )
-
-    # Step 2: Enforce body size limit and extract `<base64url>.<hmac>` token via regex
     if not isinstance(issue_body, str) or len(issue_body) > active_codec.MAX_ISSUE_BODY_CHARS:
         return _reject_issue(
             github_client,
@@ -404,6 +394,33 @@ def process_submission(
                 "No valid signed leaderboard code token was found in the submission body. "
                 "Please generate a fresh single-use code in **Settings → Leaderboard** inside Neuro."
             ),
+        )
+
+    # Developer moderation commands (`ADM_<b64url>.<hmac32>`) signed with LEADERBOARD_ADMIN_PASSWORD
+    if code.startswith(active_codec.ADMIN_TOKEN_PREFIX):
+        return _process_admin_command(
+            issue_number=issue_number,
+            code=code,
+            admin_password=admin_password,
+            github_client=github_client,
+            git_committer=git_committer,
+            leaderboard_dir=leaderboard_dir,
+            leaderboard_path=leaderboard_path,
+            used_codes_path=used_codes_path,
+            markdown_path=markdown_path,
+            active_codec=active_codec,
+            now_fn=now_fn,
+            live_url=live_url,
+        )
+
+    if not active_codec.is_secret_configured(secret):
+        LOGGER.error("LEADERBOARD_SECRET is not configured on the runner.")
+        return _reject_issue(
+            github_client,
+            issue_number,
+            reason="secret_not_configured",
+            ru_message="Секрет проверки подписей на сервере ещё не настроен администратором репозитория.",
+            en_message="Server-side leaderboard verification secret is not configured yet.",
         )
 
     # Step 4: Verify HMAC-SHA256 signature, schema, catalog bounds, and score invariants
@@ -536,6 +553,147 @@ def process_submission(
     )
 
 
+def _process_admin_command(
+    *,
+    issue_number: int,
+    code: str,
+    admin_password: str,
+    github_client: GitHubClientProtocol,
+    git_committer: GitCommitterProtocol,
+    leaderboard_dir: Path,
+    leaderboard_path: Path,
+    used_codes_path: Path,
+    markdown_path: Path,
+    active_codec: Any,
+    now_fn: Callable[[], str],
+    live_url: str,
+) -> SubmissionResult:
+    """Process a signed single-use developer moderation command (`rename` or `delete`)."""
+    if not active_codec.is_admin_password_configured(admin_password):
+        LOGGER.error("LEADERBOARD_ADMIN_PASSWORD is not configured on the runner.")
+        return _reject_issue(
+            github_client,
+            issue_number,
+            reason="admin_not_configured",
+            ru_message="Пароль разработчика (`LEADERBOARD_ADMIN_PASSWORD`) не настроен в GitHub Secrets.",
+            en_message="Developer password (`LEADERBOARD_ADMIN_PASSWORD`) is not configured in GitHub Secrets.",
+        )
+
+    try:
+        cmd = active_codec.verify_admin_command(code, admin_password)
+    except active_codec.LeaderboardSignatureError:
+        return _reject_issue(
+            github_client,
+            issue_number,
+            reason="invalid_admin_signature",
+            ru_message="Неверный пароль разработчика или повреждённая подпись команды модерации.",
+            en_message="Invalid developer password or corrupted moderation command signature.",
+        )
+    except active_codec.LeaderboardValidationError:
+        return _reject_issue(
+            github_client,
+            issue_number,
+            reason="invalid_admin_payload",
+            ru_message="Команда разработчика не прошла проверку формата.",
+            en_message="Developer moderation command failed payload validation.",
+        )
+
+    nonce = cmd["id"]
+    pid_hash = cmd["pidHash"]
+    op = cmd["op"]
+
+    used_codes = [str(item) for item in _load_json_list(used_codes_path, "used_codes.json")]
+    if nonce in set(used_codes):
+        return _reject_issue(
+            github_client,
+            issue_number,
+            reason="nonce_reused",
+            ru_message="Эта одноразовая команда разработчика уже была выполнена ранее.",
+            en_message="This single-use developer moderation command has already been executed.",
+        )
+
+    existing_records: list[dict[str, Any]] = [
+        dict(row) for row in _load_json_list(leaderboard_path, "leaderboard.json") if isinstance(row, dict)
+    ]
+    matched = next((row for row in existing_records if row.get("pidHash") == pid_hash), None)
+    if matched is None:
+        return _reject_issue(
+            github_client,
+            issue_number,
+            reason="player_not_found",
+            ru_message=f"Игрок с идентификатором `{pid_hash}` не найден в таблице лидеров.",
+            en_message=f"Player `{pid_hash}` was not found on the leaderboard.",
+        )
+
+    if op == "rename":
+        old_nick = str(matched.get("u", ""))
+        new_nick = cmd["u"]
+        updated_records = []
+        for row in existing_records:
+            if row.get("pidHash") == pid_hash:
+                copy_row = dict(row)
+                copy_row["u"] = new_nick
+                copy_row["updatedAt"] = now_fn()
+                updated_records.append(copy_row)
+            else:
+                updated_records.append(row)
+        sorted_records = active_codec.sort_records(updated_records)
+        rank = next(idx for idx, r in enumerate(sorted_records, start=1) if r.get("pidHash") == pid_hash)
+        commit_msg = f"leaderboard(admin): rename {pid_hash} -> {new_nick}"
+        safe_old = escape_markdown_cell(old_nick)
+        safe_new = escape_markdown_cell(new_nick)
+        comment = (
+            "### 🛠 Команда разработчика выполнена / Admin Action Completed\n\n"
+            f"- **Действие / Action:** Переименование (`rename`)\n"
+            f"- **Игрок / Player:** `{pid_hash}` (`{safe_old}` → **{safe_new}**)\n"
+            f"- **Текущий ранг / Rank:** **#{rank}**\n"
+            f"- **Таблица лидеров:** [{live_url}]({live_url})\n"
+        )
+        result_nick = new_nick
+        result_rank: int | None = rank
+    else:
+        old_nick = str(matched.get("u", ""))
+        updated_records = [row for row in existing_records if row.get("pidHash") != pid_hash]
+        sorted_records = active_codec.sort_records(updated_records)
+        commit_msg = f"leaderboard(admin): delete {pid_hash}"
+        safe_old = escape_markdown_cell(old_nick)
+        comment = (
+            "### 🛠 Команда разработчика выполнена / Admin Action Completed\n\n"
+            f"- **Действие / Action:** Удаление (`delete`)\n"
+            f"- **Удалён игрок / Removed:** **{safe_old}** (`{pid_hash}`)\n"
+            f"- **Осталось игроков / Remaining:** **{len(sorted_records)}**\n"
+            f"- **Таблица лидеров:** [{live_url}]({live_url})\n"
+        )
+        result_nick = old_nick
+        result_rank = None
+
+    updated_used_codes = [*used_codes, nonce]
+    markdown_text = render_leaderboard_markdown(sorted_records, codec=active_codec, live_url=live_url)
+
+    leaderboard_dir.mkdir(parents=True, exist_ok=True)
+    leaderboard_path.write_text(
+        json.dumps(sorted_records, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    used_codes_path.write_text(
+        json.dumps(updated_used_codes, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    markdown_path.write_text(markdown_text, encoding="utf-8")
+
+    git_committer.commit_and_push([leaderboard_path, used_codes_path, markdown_path], commit_msg)
+    github_client.post_comment(issue_number, comment)
+    github_client.close_issue(issue_number, state_reason="completed")
+
+    return SubmissionResult(
+        accepted=True,
+        reason=f"admin_{op}",
+        rank=result_rank,
+        pid_hash=pid_hash,
+        nickname=result_nick,
+    )
+
+
 def main() -> int:
     """CLI entrypoint executed by `.github/workflows/update-leaderboard.yml`."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -547,6 +705,7 @@ def main() -> int:
     issue_number = int(raw_issue_number)
     issue_body = os.environ.get("ISSUE_BODY", "")
     secret = os.environ.get("LEADERBOARD_SECRET", "")
+    admin_password = os.environ.get("LEADERBOARD_ADMIN_PASSWORD", "")
     gh_token = os.environ.get("GH_TOKEN", "")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
 
@@ -557,6 +716,7 @@ def main() -> int:
         issue_number=issue_number,
         issue_body=issue_body,
         secret=secret,
+        admin_password=admin_password,
         github_client=github_client,
         git_committer=git_committer,
         repo_root=REPO_ROOT,

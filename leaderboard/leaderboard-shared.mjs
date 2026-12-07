@@ -1027,6 +1027,7 @@ export function computeCommunityStats(records = [], rarityMap = null) {
 
   let rarestUnlocked = null;
   for (const ach of CATALOG) {
+    if (ach.secret === true) continue;
     const entry = rMap[ach.id];
     if (!entry || entry.count <= 0) continue;
     if (
@@ -1448,24 +1449,27 @@ const TIER_PRIORITY = Object.freeze({
 
 /**
  * Pick up to `limit` showcase badges for a player row or podium card, ordered by rarity prestige.
+ * Hides secret achievements unless `revealSecrets` is true (own profile).
  */
-export function selectHighlightBadges(record, rarityMap = null, limit = 4) {
+export function selectHighlightBadges(record, rarityMap = null, limit = 4, revealSecrets = false) {
   const unlocked = Array.isArray(record?.a)
     ? [...new Set(record.a.filter((id) => id in CATALOG_BY_ID))]
     : [];
-  const items = unlocked.map((id) => {
-    const ach = CATALOG_BY_ID[id];
-    const info = rarityMap?.[id];
-    const tier = info?.tier || (id === 'a51' ? 'platinum' : ach.secret ? 'secret' : 'common');
-    const count = typeof info?.count === 'number' ? info.count : Number.MAX_SAFE_INTEGER;
-    let level = 1;
-    try {
-      level = resolveUnlockedLevel(ach, true, record?.lv);
-    } catch {
-      level = 1;
-    }
-    return { ach, tier, count, level };
-  });
+  const items = unlocked
+    .filter((id) => revealSecrets || !CATALOG_BY_ID[id].secret)
+    .map((id) => {
+      const ach = CATALOG_BY_ID[id];
+      const info = rarityMap?.[id];
+      const tier = info?.tier || (id === 'a51' ? 'platinum' : ach.secret ? 'secret' : 'common');
+      const count = typeof info?.count === 'number' ? info.count : Number.MAX_SAFE_INTEGER;
+      let level = 1;
+      try {
+        level = resolveUnlockedLevel(ach, true, record?.lv);
+      } catch {
+        level = 1;
+      }
+      return { ach, tier, count, level };
+    });
 
   items.sort((x, y) => {
     const dp = (TIER_PRIORITY[x.tier] ?? 4) - (TIER_PRIORITY[y.tier] ?? 4);
@@ -1479,8 +1483,211 @@ export function selectHighlightBadges(record, rarityMap = null, limit = 4) {
 
   const maxVisible = Math.max(1, Math.trunc(Number(limit) || 4));
   const visible = items.slice(0, maxVisible);
-  const remainingCount = Math.max(0, items.length - visible.length);
+  const remainingCount = Math.max(0, unlocked.length - visible.length);
   return { visible, remainingCount };
+}
+
+function bytesToHex(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+function hexToBytes(hex) {
+  const clean = String(hex || '').trim().toLowerCase();
+  if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2 !== 0) return null;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function base64UrlToBytes(b64url) {
+  const clean = String(b64url || '').trim();
+  if (!/^[A-Za-z0-9_-]{16,}$/.test(clean) || clean.length % 4 === 1) {
+    throw new Error('Invalid Base64URL payload');
+  }
+  const padded = clean.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (clean.length % 4)) % 4);
+  if (typeof atob === 'function') {
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  return new Uint8Array(Buffer.from(padded, 'base64'));
+}
+
+function bytesToBase64Url(bytes) {
+  let b64;
+  if (typeof btoa === 'function') {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    b64 = btoa(bin);
+  } else {
+    b64 = Buffer.from(bytes).toString('base64');
+  }
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+const CODE_EXTRACT_RE = /\b([A-Za-z0-9_-]{16,})\.([A-Za-z0-9_-]{12,64})\b/;
+
+/**
+ * Decode a player's exported Neuro code `<Base64URL_payload>.<sig>` locally in the browser
+ * to unlock their personal profile & unlocked/locked achievement view on the website.
+ * Never transmits raw `pid`; returns derived 16-hex `pidHash` + normalized record.
+ */
+export async function decodePlayerExportCode(rawInput) {
+  const raw = String(rawInput ?? '').trim();
+  const match = CODE_EXTRACT_RE.exec(raw);
+  if (!match) {
+    throw new Error('Неверный формат кода. Вставьте одноразовый код из Neuro.');
+  }
+  const b64 = match[1];
+  const sig = match[2];
+  if (b64.startsWith('ADM_')) {
+    throw new Error('Это команда разработчика, а не код профиля игрока.');
+  }
+  const jsonBytes = base64UrlToBytes(b64);
+  const parsed = JSON.parse(new TextDecoder().decode(jsonBytes));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Некорректный JSON внутри кода.');
+  }
+  if (parsed.v !== 1 || typeof parsed.pid !== 'string' || parsed.pid.length < 16) {
+    throw new Error('Неподдерживаемая версия или повреждённый профиль в коде.');
+  }
+  const u = typeof parsed.u === 'string' ? parsed.u.trim() : '';
+  if (u.length < 2 || u.length > 24 || !Array.isArray(parsed.a)) {
+    throw new Error('Повреждённые поля игрока внутри кода.');
+  }
+  const pidHash = await computePidHashHex16(parsed.pid);
+  const validIds = [];
+  const seen = new Set();
+  for (const id of parsed.a) {
+    if (typeof id === 'string' && id in CATALOG_BY_ID && !seen.has(id)) {
+      seen.add(id);
+      validIds.push(id);
+    }
+  }
+  validIds.sort();
+  const lv = {};
+  if (parsed.lv && typeof parsed.lv === 'object' && !Array.isArray(parsed.lv)) {
+    for (const [aid, val] of Object.entries(parsed.lv)) {
+      if (seen.has(aid) && CATALOG_BY_ID[aid].levels.length > 0) {
+        const clamped = Math.min(CATALOG_BY_ID[aid].levels.length, Math.max(1, Math.trunc(Number(val) || 1)));
+        if (clamped >= 2) lv[aid] = clamped;
+      }
+    }
+  }
+  const s = computeScore(validIds, lv);
+  return {
+    code: `${b64}.${sig}`,
+    pidHash,
+    record: {
+      pidHash,
+      u,
+      s,
+      a: validIds,
+      lv,
+      m: Math.max(0, Math.trunc(Number(parsed.m) || 0)),
+      k: Math.max(0, Math.trunc(Number(parsed.k) || 0)),
+      d: Math.max(0, Math.trunc(Number(parsed.d) || 0)),
+      p: Math.max(0, Math.trunc(Number(parsed.p) || 0)),
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+/**
+ * Verify entered developer password against PBKDF2-HMAC-SHA256 metadata in `./dev-meta.json`.
+ */
+export async function verifyDevPasswordHash(password, devMeta) {
+  if (typeof password !== 'string' || password.trim().length < 6) return false;
+  if (!devMeta || devMeta.enabled !== true) return false;
+  const saltBytes = hexToBytes(devMeta.salt);
+  const expectedHex = String(devMeta.hash || '').trim().toLowerCase();
+  const iterations = Math.trunc(Number(devMeta.iterations) || 200000);
+  if (!saltBytes || !/^[0-9a-f]{64}$/.test(expectedHex) || iterations < 10000) return false;
+  if (!globalThis.crypto?.subtle?.importKey || !globalThis.crypto?.subtle?.deriveBits) return false;
+
+  const keyMaterial = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password.trim()),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits'],
+  );
+  const derived = await globalThis.crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
+    keyMaterial,
+    256,
+  );
+  const actualHex = bytesToHex(new Uint8Array(derived));
+  let diff = 0;
+  for (let i = 0; i < expectedHex.length; i += 1) {
+    diff |= actualHex.charCodeAt(i) ^ expectedHex.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function generateAdminNonce() {
+  const bytes = new Uint8Array(12);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return bytesToBase64Url(bytes);
+}
+
+/**
+ * Sign a single-use developer moderation command `ADM_<b64url>.<hmac32>` via WebCrypto HMAC-SHA256.
+ * Matches `core/neuro_core/leaderboard_codec.py:verify_admin_command` byte-for-byte.
+ */
+export async function encodeAdminCommandToken({ op, pidHash, u = '' }, adminPassword) {
+  const pw = String(adminPassword ?? '').trim();
+  if (pw.length < 6) throw new Error('Developer password must be at least 6 characters');
+  if (op !== 'rename' && op !== 'delete') throw new Error('Invalid admin operation');
+  const cleanHash = String(pidHash ?? '').trim().toLowerCase();
+  if (!/^[0-9a-f]{16}$/.test(cleanHash)) throw new Error('Invalid pidHash');
+
+  const payload = {
+    id: generateAdminNonce(),
+    op,
+    pidHash: cleanHash,
+    v: 1,
+  };
+  if (op === 'rename') {
+    const cleanNick = String(u ?? '').trim().replace(/\s+/g, ' ');
+    if (cleanNick.length < 2 || cleanNick.length > 24) {
+      throw new Error('Nickname must be 2-24 characters');
+    }
+    payload.u = cleanNick;
+  }
+
+  // Canonical sort_keys=True JSON matching Python's `json.dumps(..., separators=(",", ":"), sort_keys=True)`
+  const sortedObj = {};
+  for (const key of Object.keys(payload).sort()) {
+    sortedObj[key] = payload[key];
+  }
+  const rawBytes = new TextEncoder().encode(JSON.stringify(sortedObj));
+  const b64 = bytesToBase64Url(rawBytes);
+
+  if (!globalThis.crypto?.subtle?.importKey || !globalThis.crypto?.subtle?.sign) {
+    throw new Error('WebCrypto HMAC is unavailable in this browser context');
+  }
+  const hmacKey = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(pw),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sigBuf = await globalThis.crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(b64));
+  const sigHex32 = bytesToHex(new Uint8Array(sigBuf, 0, 16));
+  return `ADM_${b64}.${sigHex32}`;
 }
 
 /**

@@ -2376,3 +2376,108 @@ mark.lb-match {
     max-width: none;
   }
 }
+
+/* ==========================================================================
+   Personal Code Profile Card & Password-Protected Developer Mode Panel
+   ========================================================================== */
+
+.lb-profile-card,
+.lb-dev-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--lb-radius);
+  border: 1.5px solid var(--lb-border-strong);
+  background: linear-gradient(160deg, var(--lb-card-top), var(--lb-card-bot));
+  box-shadow: var(--lb-shadow-card);
+}
+
+.lb-dev-panel {
+  border-color: var(--lb-violet-line);
+}
+
+.lb-dev-panel--active {
+  border-color: var(--lb-emerald);
+}
+
+.lb-profile-head,
+.lb-dev-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lb-profile-form,
+.lb-dev-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lb-profile-form .lb-input,
+.lb-dev-form .lb-input {
+  flex: 1 1 280px;
+  min-width: 0;
+  font-family: var(--lb-font-mono);
+}
+
+.lb-profile-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--lb-radius-sm);
+  border: 1px solid var(--lb-border-strong);
+  background: var(--lb-surface-inset);
+}
+
+.lb-profile-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lb-profile-actions,
+.lb-dev-row-actions,
+.lb-dev-drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lb-dev-row-actions {
+  margin-top: 6px;
+}
+
+.lb-btn--danger {
+  border-color: var(--lb-danger);
+  color: var(--lb-danger);
+  background: var(--lb-danger-soft);
+}
+
+.lb-btn--danger:hover {
+  filter: brightness(1.1);
+}
+
+.lb-dev-action-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--lb-radius-sm);
+  border: 1px solid var(--lb-violet-line);
+  background: var(--lb-surface-inset);
+}
+
+.lb-dev-toggle[aria-pressed='true'] {
+  border-color: var(--lb-emerald);
+  color: var(--lb-emerald);
+}

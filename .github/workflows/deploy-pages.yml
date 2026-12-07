@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: pages-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -30,11 +30,26 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Assemble public static site
+        env:
+          LEADERBOARD_ADMIN_PASSWORD: ${{ secrets.LEADERBOARD_ADMIN_PASSWORD }}
         run: |
           rm -rf _site
           mkdir -p _site
           cp -R leaderboard/. _site/
           rm -f _site/used_codes.json _site/LEADERBOARD.md
+          python3 - <<'PY'
+          import hashlib, json, os, secrets
+          from pathlib import Path
+          pw = os.environ.get("LEADERBOARD_ADMIN_PASSWORD", "").strip()
+          out = Path("_site/dev-meta.json")
+          if len(pw) >= 6:
+              salt = secrets.token_hex(16)
+              iterations = 200000
+              dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), iterations).hex()
+              out.write_text(json.dumps({"enabled": True, "salt": salt, "iterations": iterations, "hash": dk}) + "\n", encoding="utf-8")
+          else:
+              out.write_text(json.dumps({"enabled": False}) + "\n", encoding="utf-8")
+          PY
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

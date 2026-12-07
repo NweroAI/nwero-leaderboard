@@ -346,7 +346,7 @@ def extract_code_from_text(text: str) -> str:
     chosen = matches[0]
     if len(matches) > 1:
         for candidate in matches:
-            if candidate.group(1).startswith("ey"):
+            if candidate.group(1).startswith(("ADM_", "ey")):
                 chosen = candidate
                 break
 
@@ -401,3 +401,112 @@ def sort_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             str(r.get("pidHash", "")),
         ),
     )
+
+
+ADMIN_TOKEN_PREFIX = "ADM_"
+_ADMIN_SIG_RE = re.compile(r"^[0-9a-f]{32}$")
+_PID_HASH_RE = re.compile(r"^[0-9a-f]{16}$")
+_ADMIN_ALLOWED_OPS = frozenset({"rename", "delete"})
+
+
+def is_admin_password_configured(password: str | None) -> bool:
+    """Return True iff `password` is a usable non-placeholder developer password (>= 6 chars)."""
+    if not isinstance(password, str):
+        return False
+    cleaned = password.strip()
+    if len(cleaned) < 6:
+        return False
+    return cleaned.lower() not in PLACEHOLDER_SECRETS
+
+
+def _compute_admin_hmac_hex32(b64_payload: str, admin_password: str) -> str:
+    return hmac.new(
+        admin_password.strip().encode("utf-8"),
+        b64_payload.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+
+
+def validate_admin_payload(data: Any) -> dict[str, Any]:
+    """Validate developer moderation payload (`rename` or `delete` by `pidHash`)."""
+    if not isinstance(data, dict):
+        raise LeaderboardValidationError("Admin payload must be a JSON object")
+
+    v = _require_strict_int(data.get("v"), "v")
+    if v != SCHEMA_VERSION:
+        raise LeaderboardValidationError(f"Unsupported admin schema version: {v}")
+
+    op = data.get("op")
+    if not isinstance(op, str) or op not in _ADMIN_ALLOWED_OPS:
+        raise LeaderboardValidationError(f"Unsupported admin operation: {op!r}")
+
+    nonce = data.get("id")
+    if not isinstance(nonce, str) or not NONCE_RE.fullmatch(nonce):
+        raise LeaderboardValidationError("Field 'id' must be a 12-64 char URL-safe nonce")
+
+    pid_hash = data.get("pidHash")
+    if not isinstance(pid_hash, str) or not _PID_HASH_RE.fullmatch(pid_hash):
+        raise LeaderboardValidationError("Field 'pidHash' must be a 16-char lowercase hex hash")
+
+    allowed_keys = {"v", "op", "id", "pidHash", "u"} if op == "rename" else {"v", "op", "id", "pidHash"}
+    extra_keys = set(data.keys()) - allowed_keys
+    if extra_keys:
+        raise LeaderboardValidationError(f"Unexpected admin payload fields: {sorted(extra_keys)}")
+
+    normalized: dict[str, Any] = {
+        "v": SCHEMA_VERSION,
+        "op": op,
+        "id": nonce,
+        "pidHash": pid_hash,
+    }
+    if op == "rename":
+        raw_u = data.get("u")
+        if not isinstance(raw_u, str):
+            raise LeaderboardValidationError("Field 'u' is required for rename operation")
+        normalized["u"] = sanitize_nickname(raw_u, strict=True)
+    return normalized
+
+
+def encode_admin_command(payload: dict[str, Any], admin_password: str) -> str:
+    """Encode a signed single-use developer moderation token `ADM_<b64url>.<32_hex_hmac>`."""
+    if not is_admin_password_configured(admin_password):
+        raise LeaderboardError("LEADERBOARD_ADMIN_PASSWORD is not configured")
+    normalized = validate_admin_payload(payload)
+    raw_bytes = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw_bytes).rstrip(b"=").decode("ascii")
+    sig = _compute_admin_hmac_hex32(b64, admin_password)
+    return f"{ADMIN_TOKEN_PREFIX}{b64}.{sig}"
+
+
+def verify_admin_command(code: str, admin_password: str) -> dict[str, Any]:
+    """Verify developer moderation token signature in constant time and validate payload."""
+    if not is_admin_password_configured(admin_password):
+        raise LeaderboardError("LEADERBOARD_ADMIN_PASSWORD is not configured")
+    if not isinstance(code, str) or not code.startswith(ADMIN_TOKEN_PREFIX) or len(code) > MAX_CODE_CHARS:
+        raise LeaderboardValidationError("Invalid admin token format")
+
+    body = code[len(ADMIN_TOKEN_PREFIX):]
+    parts = body.split(".")
+    if len(parts) != 2:
+        raise LeaderboardValidationError("Admin token must contain exactly one '.' separator")
+    b64, sig = parts
+
+    if not _B64_PART_RE.fullmatch(b64):
+        raise LeaderboardValidationError("Invalid admin Base64URL payload format")
+    if not _ADMIN_SIG_RE.fullmatch(sig):
+        raise LeaderboardSignatureError("Invalid admin signature format")
+
+    expected_sig = _compute_admin_hmac_hex32(b64, admin_password)
+    if not hmac.compare_digest(sig, expected_sig):
+        raise LeaderboardSignatureError("Admin signature verification failed")
+
+    if len(b64) % 4 == 1:
+        raise LeaderboardValidationError("Invalid admin Base64URL payload length")
+    padded = b64 + "=" * (-len(b64) % 4)
+    try:
+        decoded_bytes = base64.urlsafe_b64decode(padded.encode("ascii"))
+        parsed = json.loads(decoded_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise LeaderboardValidationError("Malformed admin Base64URL or UTF-8 JSON payload") from exc
+
+    return validate_admin_payload(parsed)
