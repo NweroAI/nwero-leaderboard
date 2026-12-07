@@ -1,4 +1,4 @@
-# 🏆 Nwero Global Leaderboard / Таблица лидеров
+# 🏆 Neuro Global Leaderboard / Таблица лидеров
 
 - **Live Leaderboard / Интерактивная таблица:** [nweroai.github.io/nwero-leaderboard](https://nweroai.github.io/nwero-leaderboard/)
 - **Submit Score / Отправить результат:** [GitHub Issue Form](https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml) · `achievementsnwero@gmail.com`

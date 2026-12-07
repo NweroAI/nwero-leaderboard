@@ -221,7 +221,7 @@ def render_leaderboard_markdown(
     """Render `leaderboard/LEADERBOARD.md` static mirror with strict cell escaping."""
     active_codec = codec or load_leaderboard_codec()
     lines = [
-        "# 🏆 Nwero Global Leaderboard / Таблица лидеров",
+        "# 🏆 Neuro Global Leaderboard / Таблица лидеров",
         "",
         f"- **Live Leaderboard / Интерактивная таблица:** [nweroai.github.io/nwero-leaderboard]({live_url})",
         f"- **Submit Score / Отправить результат:** [GitHub Issue Form]({submit_url}) · `achievementsnwero@gmail.com`",
@@ -398,11 +398,11 @@ def process_submission(
             reason="missing_or_malformed_code",
             ru_message=(
                 "В тексте заявки не найден корректный подписанный код результата. "
-                "Сгенерируйте новый одноразовый код в **Настройки → Лидерборд** внутри Nwero и вставьте его целиком."
+                "Сгенерируйте новый одноразовый код в **Настройки → Лидерборд** внутри Neuro и вставьте его целиком."
             ),
             en_message=(
                 "No valid signed leaderboard code token was found in the submission body. "
-                "Please generate a fresh single-use code in **Settings → Leaderboard** inside Nwero."
+                "Please generate a fresh single-use code in **Settings → Leaderboard** inside Neuro."
             ),
         )
 
