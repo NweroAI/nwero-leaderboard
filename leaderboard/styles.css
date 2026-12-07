@@ -2627,11 +2627,16 @@ mark.lb-match {
 
 /* Styled No-Mail-Client Notification Modal */
 .lb-modal--wide {
-  width: min(800px, 100%);
+  width: min(880px, 100%);
 }
 
 .lb-modal--wide .lb-modal-title {
-  font-size: 15px;
+  font-size: 16px;
+}
+
+.lb-modal--wide .lb-modal-body {
+  padding: 20px;
+  gap: 16px;
 }
 
 .lb-modal--wide .lb-modal-actions {
@@ -2642,23 +2647,24 @@ mark.lb-match {
 
 .lb-modal--wide .lb-modal-actions .lb-btn {
   white-space: nowrap;
-  font-size: 12.5px;
-  padding: 8px 13px;
+  flex: 0 0 auto;
+  font-size: 13px;
+  padding: 9px 13px;
 }
 
 .lb-no-mail-card {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 144px minmax(0, 1fr);
+  gap: 18px;
   align-items: start;
-  padding: 16px;
+  padding: 18px;
   background: var(--code-bg);
   border: 2px solid var(--border-strong);
 }
 
 .lb-no-mail-art {
-  width: 128px;
-  height: 128px;
+  width: 144px;
+  height: 144px;
   object-fit: cover;
   display: block;
   border: 2px solid var(--frame);
@@ -2668,21 +2674,21 @@ mark.lb-match {
 .lb-no-mail-copy {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
 }
 
 .lb-no-mail-lead {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.35;
+  font-size: 17.5px;
+  line-height: 1.4;
   font-weight: 700;
   color: var(--text);
 }
 
 .lb-no-mail-sub {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.55;
   color: var(--text-3);
 }
@@ -2700,17 +2706,27 @@ mark.lb-match {
 
 .lb-no-mail-addr {
   display: inline-block;
-  padding: 4px 10px;
+  padding: 5px 12px;
   background: var(--surface-2);
   border: 2px solid var(--border-strong);
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--accent-1);
   overflow-wrap: anywhere;
   width: fit-content;
 }
 
-@media (max-width: 740px) {
+@media (max-width: 840px) {
+  .lb-modal--wide .lb-modal-actions {
+    gap: 6px;
+  }
+  .lb-modal--wide .lb-modal-actions .lb-btn {
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+}
+
+@media (max-width: 660px) {
   .lb-modal--wide .lb-modal-actions {
     flex-wrap: wrap;
   }
@@ -2721,7 +2737,7 @@ mark.lb-match {
     grid-template-columns: 1fr;
   }
   .lb-no-mail-art {
-    width: 104px;
-    height: 104px;
+    width: 112px;
+    height: 112px;
   }
 }

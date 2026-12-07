@@ -1866,8 +1866,8 @@ function renderModal() {
       className: 'lb-no-mail-art',
       src: './assets/no-mail-client.webp',
       alt: 'Neuro',
-      width: 128,
-      height: 128,
+      width: 144,
+      height: 144,
     });
 
     const card = el(
