@@ -29,6 +29,8 @@ import {
 } from './leaderboard-shared.mjs';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
+const GMAIL_SUBMIT_URL =
+  'https://mail.google.com/mail/?view=cm&fs=1&to=achievementsnwero%40gmail.com&su=%5BLeaderboard%20Submission%5D%20Neuro';
 const EMAIL_SUBMIT_URL = 'mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Neuro';
 const STORAGE_KEYS = Object.freeze({
   theme: 'nwero_lb_theme',
@@ -1996,9 +1998,11 @@ function buildEmptySection() {
         'a',
         {
           className: 'lb-btn lb-btn--email',
-          href: EMAIL_SUBMIT_URL,
+          href: GMAIL_SUBMIT_URL,
+          target: '_blank',
+          rel: 'noopener noreferrer',
         },
-        tr.submitEmail
+        tr.submitGmail
       ),
       profileActionBtn
     )
