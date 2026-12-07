@@ -1,4 +1,4 @@
-// Nwero Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend (Target A)
+// Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
 import {
@@ -8,7 +8,6 @@ import {
   CANONICAL_GROUPS,
   GROUP_LABELS_EN,
   CATALOG,
-  CATALOG_BY_ID,
   resolveUnlockedLevel,
   achievementPoints,
   computeScoreBreakdown,
@@ -40,11 +39,12 @@ const STORAGE_KEYS = Object.freeze({
 });
 const FETCH_TIMEOUT_MS = 8000;
 const PID_HASH_RE = /^[0-9a-f]{16}$/;
+const PUBLIC_CATALOG = Object.freeze(CATALOG.filter((ach) => !ach.secret));
 
 const I18N = Object.freeze({
   ru: {
     pageTitle: 'Neuro Leaderboard — Глобальный рейтинг достижений',
-    hudTag: 'SYS // NEURO LEADERBOARD',
+    hudTag: 'NEURO // ЛИДЕРБОРД',
     refresh: '↻ Обновить',
     refreshing: '↻ Загрузка…',
     refreshAria: 'Обновить таблицу лидеров',
@@ -55,19 +55,16 @@ const I18N = Object.freeze({
     heroTitle: 'NEURO LEADERBOARD',
     heroSubtitle: 'Глобальный рейтинг достижений Neuro · 52 ачивки · 90 уровней',
     submitGithub: 'Отправить через GitHub',
-    submitEmail: 'Отправить по почте',
-    previewDemo: 'Посмотреть демо-лидерборд',
-    exitDemoHero: 'Вернуться к live-данным',
-    demoBadge: 'DEMO',
-    demoBannerText: 'Просмотр демонстрационных данных (18 игроков). Реальная таблица лидеров не изменена.',
-    demoBannerExit: 'Вернуться к реальным данным',
+    submitGmail: 'Отправить через Gmail',
+    submitEmail: 'Почтовый клиент',
     sourceCache: 'Локальный кэш',
     sourceOffline: 'Офлайн-снимок',
     sourceUpdatedPrefix: 'Обновлено:',
     sourceOfflineNote: 'Не удалось получить свежий leaderboard.json — показана сохранённая копия.',
     ctaTitle: 'Как попасть в лидерборд',
-    ctaSubtitle: 'Экспортируйте одноразовый подписанный код в приложении Neuro и отправьте его через GitHub Issue или почту.',
-    ctaBadge: 'NO ACCOUNT NEEDED',
+    ctaSubtitle:
+      'Экспортируйте одноразовый подписанный код в приложении Neuro и отправьте его через GitHub Issue или почту.',
+    ctaBadge: 'БЕЗ АККАУНТА',
     ctaSteps: [
       ['Откройте ', 'Настройки → Лидерборд', ' в приложении Neuro и укажите никнейм.'],
       ['Нажмите ', '«Сгенерировать и скопировать код»', ' (одноразовая подпись HMAC).'],
@@ -76,8 +73,8 @@ const I18N = Object.freeze({
     statsSectionAria: 'Статистика сообщества',
     statPlayersLabel: 'Игроков в рейтинге',
     statPlatinumSub: (n) => `Платину открыли: ${n}`,
-    statRarestLabel: 'Редчайшая открытая ачивка',
-    statRarestNone: 'Пока нет открытых ачивок',
+    statRarestLabel: 'Редчайшая публичная ачивка',
+    statRarestNone: 'Пока нет открытых публичных ачивок',
     statRarestRate: (pct, count) => `${pct}% игроков (${count})`,
     statCompletionLabel: 'Среднее завершение',
     statCompletionSub: (avg) => `${avg} / ${TOTAL_ACHIEVEMENTS} ачивок`,
@@ -87,6 +84,7 @@ const I18N = Object.freeze({
     podiumAria: 'Тройка лидеров',
     podiumCardAria: (rank, name, score) => `Место #${rank}: ${name}, ${score} очков`,
     youBadge: 'Вы',
+    ownProfileBadge: 'Мой профиль',
     levelsShort: (cur) => `${cur} / ${TOTAL_LEVELS} ур.`,
     levelsRowShort: (cur) => `${cur}/${TOTAL_LEVELS} ур.`,
     domainTitles: {
@@ -117,14 +115,13 @@ const I18N = Object.freeze({
     filtersToggle: 'Фильтры',
     filterCategoryLabel: 'Категория',
     filterAllCategories: 'Все категории (7)',
-    filterAchLabel: 'Ачивка',
-    filterAnyAch: 'Любая ачивка (a01–a52)',
-    secretOptionMask: (id) => `${id} · ??? (Секретная)`,
+    filterAchLabel: 'Публичная ачивка',
+    filterAnyAch: `Любая публичная ачивка (${PUBLIC_CATALOG.length})`,
     filterRarityLabel: 'Редкость и тип',
     filterRarityGroupAria: 'Фильтры по редкости',
     chips: {
       platinum: 'Платина',
-      secret: 'Секретные',
+      secret: 'Есть секретные',
       ultra: 'Ультраредкие <10%',
       rare: 'Редкие <25%',
       multilevel: 'Многоуровневые',
@@ -149,8 +146,10 @@ const I18N = Object.freeze({
     platinumStarTitle: 'Платина открыта',
     emptyTitle: 'Таблица лидеров пока пуста',
     emptyText:
-      'Станьте первым игроком в рейтинге Neuro: экспортируйте одноразовый код в приложении Neuro и отправьте его через GitHub или почту.',
+      'Станьте первым игроком в рейтинге Neuro: экспортируйте одноразовый код в приложении Neuro и отправьте его через GitHub или почту. Свой прогресс можно посмотреть уже сейчас в блоке «Мой профиль по коду» выше.',
     emptySubmitFirst: 'Отправить первый результат',
+    emptyEnterCode: 'Войти по коду',
+    emptyOpenMyProfile: 'Мои ачивки',
     filteredEmptyTitle: 'Игроки не найдены',
     filteredEmptyText: 'По текущим параметрам поиска и фильтрации нет совпадений.',
     filteredResetBtn: 'Сбросить фильтры',
@@ -158,8 +157,9 @@ const I18N = Object.freeze({
     errorTitle: 'Не удалось загрузить таблицу лидеров',
     errorText: 'Проверьте подключение к сети или обновите данные позже.',
     errorRetry: 'Повторить',
-    errorOpenDemo: 'Открыть демо',
     drawerCloseAria: 'Закрыть профиль игрока',
+    drawerPublicSecretHint:
+      'Секретные ачивки других игроков скрыты. Вставьте свой код в «Мой профиль по коду», чтобы открыть свой профиль и свои секретные ачивки.',
     kpiScore: 'Очки',
     kpiAch: (pct) => `Ачивки (${pct}%)`,
     kpiLevels: 'Уровни',
@@ -169,6 +169,10 @@ const I18N = Object.freeze({
     bdLevels: 'Уровни (×10)',
     bdSecret: 'Секретные (×35)',
     bdPlatinum: 'Платина',
+    bdShortRegular: (v) => `Обычные +${v}`,
+    bdShortLevels: (v) => `Уровни +${v}`,
+    bdShortSecret: (v) => `Секретные +${v}`,
+    bdShortPlatinum: (v) => `Платина +${v}`,
     drawerDomains: {
       m: (v) => `💬 ${v} сообщ.`,
       k: (v) => `🎤 ${v} треков`,
@@ -180,45 +184,72 @@ const I18N = Object.freeze({
     drawerUnlocked: (n) => `Открытые (${n})`,
     drawerLocked: (n) => `Закрытые (${n})`,
     drawerUpdated: (d) => `Обновлено: ${d}`,
+    drawerUnrankedBadge: 'Вне таблицы',
     secretMaskedTitle: '???',
-    secretMaskedCond: 'Секретная ачивка — откроется сама',
+    secretOwnLockedCond: 'Секретная ачивка — откроется сама',
     secretHiddenCond: 'Секретная ачивка — скрыта от чужих глаз',
-    profileTitle: 'Мой профиль по коду',
-    profileSubtitle: 'Вставьте ваш код из «Настройки → Лидерборд» в Neuro, чтобы увидеть свой профиль, открытые и закрытые ачивки (код декодируется локально в браузере).',
-    profileBadge: 'LOCAL DECODE',
+    secretUnlockedHiddenTag: 'Открыта',
+    profileTitle: '✦ Мой профиль по коду',
+    profileSubtitle:
+      'Вставьте одноразовый код из «Настройки → Лидерборд» в Neuro, чтобы увидеть свой ранг, разбивку очков, открытые и закрытые ачивки (включая ваши секретные).',
+    profileBadge: 'ЛОКАЛЬНО В БРАУЗЕРЕ',
     profilePlaceholder: 'Вставьте код из Neuro (eyJ...)',
-    profileSubmit: 'Открыть профиль',
+    profileInputAria: 'Одноразовый код профиля Neuro',
+    profileSubmit: 'Войти по коду',
+    profilePrivacyNote:
+      'Приватность: код декодируется полностью локально в браузере; сырой идентификатор pid никогда не покидает ваше устройство.',
     profileOpenDrawer: 'Мои ачивки (открытые / закрытые)',
     profileLogout: 'Выйти',
-    profileNotRanked: 'Ещё не в рейтинге',
-    profileSubmitCodeGh: 'Отправить этот код в GitHub',
+    profileNotRanked: 'Ещё не в таблице',
+    profileSubmitCodeGh: 'Отправить этот код через GitHub',
+    profileSubmitCodeEmail: 'Отправить по почте',
+    profileEmptyCodeError: 'Вставьте код из «Настройки → Лидерборд» в приложении Neuro.',
     devBtnLabel: '⚙ Dev',
     devBtnActive: '⚙ Dev: ON',
-    devTitle: 'Режим разработчика',
-    devSubtitle: 'Пароль задаётся в GitHub Secrets (LEADERBOARD_ADMIN_PASSWORD) и никогда не публикуется открытым текстом.',
+    devBtnAria: 'Режим разработчика',
+    devBadge: 'DEV MODE',
+    devTitle: '✦ Режим разработчика',
+    devSubtitle:
+      'Проверка пароля выполняется локально по PBKDF2-хешу из dev-meta.json (LEADERBOARD_ADMIN_PASSWORD). Пароль хранится только в оперативной памяти до выхода.',
     devPlaceholder: 'Пароль разработчика',
+    devPasswordLabel: 'Пароль администратора',
     devLogin: 'Войти',
-    devLogout: 'Выйти из режима разработчика',
+    devChecking: 'Проверка…',
+    devLogout: 'Выйти',
     devWrongPass: 'Неверный пароль разработчика.',
-    devNotConfigured: 'Секрет LEADERBOARD_ADMIN_PASSWORD ещё не задан в GitHub Secrets этого репозитория.',
-    devActiveHint: 'Режим разработчика активен: выберите «Изменить ник» или «Удалить» на любой строке игрока.',
-    devRenameBtn: 'Ник',
+    devEmptyPass: 'Введите пароль разработчика (минимум 6 символов).',
+    devNotConfigured:
+      'Секрет LEADERBOARD_ADMIN_PASSWORD не настроен в GitHub Secrets или dev-meta.json недоступен.',
+    devActiveHint:
+      'Режим разработчика активен: «Изменить ник» и «Удалить» доступны в строках таблицы и в профиле игрока.',
+    devDrawerLabel: 'Модерация',
+    devRenameBtn: 'Изменить ник',
     devDeleteBtn: 'Удалить',
-    devRenamePrompt: (nick) => `Переименование игрока «${nick}»`,
-    devNewNickPlaceholder: 'Новый никнейм (2–24 символа)',
-    devConfirmRename: 'Подписать и открыть GitHub Issue',
-    devDeletePrompt: (nick, hash) => `Удалить игрока «${nick}» (${hash}) с лидерборда?`,
-    devConfirmDelete: 'Подписать удаление (GitHub Issue)',
+    devRenameModalTitle: '✦ Изменить ник игрока',
+    devDeleteModalTitle: '✦ Удалить игрока из таблицы',
+    devNewNickLabel: 'Новый никнейм (2–24 символа)',
+    devNewNickPlaceholder: 'Введите новый никнейм',
+    devNickError: 'Никнейм должен содержать от 2 до 24 символов.',
+    devConfirmRename: 'Подписать команду',
+    devDeleteWarning:
+      'Подписанная одноразовая команда удалит этого игрока из leaderboard.json после отправки GitHub Issue.',
+    devConfirmDelete: 'Подписать удаление',
     devCancel: 'Отмена',
-    devOpenIssueLink: 'Открыть предзаполненный GitHub Issue ↗',
-    devSignedReady: 'Одноразовая команда подписана (HMAC) и скопирована. Подтвердите создание Issue на GitHub.',
-    footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD // ПРИВАТНЫЕ ПОДПИСАННЫЕ СНИМКИ',
+    devClose: 'Закрыть',
+    devSignedTitle: 'Одноразовая команда подписана (HMAC-SHA256)',
+    devSignedHint:
+      'Откройте предзаполненный GitHub Issue для применения действия, либо скопируйте команду вручную.',
+    devOpenIssueLink: 'Открыть GitHub Issue ↗',
+    devCopyCommand: 'Копировать команду',
+    devCopiedFlash: 'Скопировано!',
+    devSignError: 'Не удалось подписать команду разработчика.',
+    footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · ПРИВАТНЫЕ ПОДПИСАННЫЕ СНИМКИ',
     footerRepo: 'GitHub Репозиторий',
     footerSubmit: 'Отправить код (Issue)',
   },
   en: {
     pageTitle: 'Neuro Leaderboard — Global Achievements Ranking',
-    hudTag: 'SYS // NEURO LEADERBOARD',
+    hudTag: 'NEURO // LEADERBOARD',
     refresh: '↻ Refresh',
     refreshing: '↻ Loading…',
     refreshAria: 'Refresh leaderboard data',
@@ -229,18 +260,15 @@ const I18N = Object.freeze({
     heroTitle: 'NEURO LEADERBOARD',
     heroSubtitle: 'Global Neuro Achievements Ranking · 52 Achievements · 90 Levels',
     submitGithub: 'Submit via GitHub',
-    submitEmail: 'Submit via Email',
-    previewDemo: 'Preview Demo',
-    exitDemoHero: 'Back to Live Data',
-    demoBadge: 'DEMO',
-    demoBannerText: 'Viewing 18-player demonstration dataset. Live leaderboard data is unchanged.',
-    demoBannerExit: 'Return to Live Data',
+    submitGmail: 'Submit via Gmail',
+    submitEmail: 'Mail App',
     sourceCache: 'Local Cache',
     sourceOffline: 'Offline Snapshot',
     sourceUpdatedPrefix: 'Cached:',
     sourceOfflineNote: 'Could not reach live leaderboard.json — showing last cached snapshot.',
     ctaTitle: 'How to Join the Leaderboard',
-    ctaSubtitle: 'Export a single-use HMAC-signed code inside the Neuro desktop app and submit it via GitHub Issue or Email.',
+    ctaSubtitle:
+      'Export a single-use HMAC-signed code inside the Neuro desktop app and submit it via GitHub Issue or Email.',
     ctaBadge: 'NO ACCOUNT NEEDED',
     ctaSteps: [
       ['Open ', 'Settings → Leaderboard', ' in the Neuro desktop app and pick a nickname.'],
@@ -250,8 +278,8 @@ const I18N = Object.freeze({
     statsSectionAria: 'Community statistics',
     statPlayersLabel: 'Ranked Players',
     statPlatinumSub: (n) => `Platinum unlocked: ${n}`,
-    statRarestLabel: 'Rarest Unlocked Badge',
-    statRarestNone: 'No achievements unlocked yet',
+    statRarestLabel: 'Rarest Public Badge',
+    statRarestNone: 'No public achievements unlocked yet',
     statRarestRate: (pct, count) => `${pct}% of players (${count})`,
     statCompletionLabel: 'Average Completion',
     statCompletionSub: (avg) => `${avg} / ${TOTAL_ACHIEVEMENTS} achievements`,
@@ -261,6 +289,7 @@ const I18N = Object.freeze({
     podiumAria: 'Top 3 Podium',
     podiumCardAria: (rank, name, score) => `Rank #${rank}: ${name}, ${score} points`,
     youBadge: 'You',
+    ownProfileBadge: 'My Profile',
     levelsShort: (cur) => `${cur} / ${TOTAL_LEVELS} lv.`,
     levelsRowShort: (cur) => `${cur}/${TOTAL_LEVELS} lv.`,
     domainTitles: {
@@ -291,14 +320,13 @@ const I18N = Object.freeze({
     filtersToggle: 'Filters',
     filterCategoryLabel: 'Category',
     filterAllCategories: 'All categories (7)',
-    filterAchLabel: 'Achievement',
-    filterAnyAch: 'Any achievement (a01–a52)',
-    secretOptionMask: (id) => `${id} · ??? (Secret)`,
+    filterAchLabel: 'Public Achievement',
+    filterAnyAch: `Any public achievement (${PUBLIC_CATALOG.length})`,
     filterRarityLabel: 'Rarity & Type',
     filterRarityGroupAria: 'Filter by rarity and type',
     chips: {
       platinum: 'Platinum',
-      secret: 'Secret',
+      secret: 'Has Secrets',
       ultra: 'Ultra-Rare <10%',
       rare: 'Rare <25%',
       multilevel: 'Multi-Level',
@@ -323,8 +351,10 @@ const I18N = Object.freeze({
     platinumStarTitle: 'Platinum unlocked',
     emptyTitle: 'The Leaderboard Is Empty So Far',
     emptyText:
-      'Be the first ranked Neuro player: export a single-use signed code from the Neuro app and submit it via GitHub or Email.',
+      'Be the first ranked Neuro player: export a single-use signed code from the Neuro app and submit it via GitHub or Email. You can inspect your personal progress right now using “My Profile via Code” above.',
     emptySubmitFirst: 'Submit First Score',
+    emptyEnterCode: 'Sign In via Code',
+    emptyOpenMyProfile: 'My Achievements',
     filteredEmptyTitle: 'No Players Match Your Filters',
     filteredEmptyText: 'Try adjusting your nickname search or clearing active filter chips.',
     filteredResetBtn: 'Clear filters',
@@ -332,8 +362,9 @@ const I18N = Object.freeze({
     errorTitle: 'Could Not Load Leaderboard Data',
     errorText: 'Please check your network connection or refresh again in a moment.',
     errorRetry: 'Retry',
-    errorOpenDemo: 'Preview Demo',
     drawerCloseAria: 'Close player profile',
+    drawerPublicSecretHint:
+      'Other players’ secret achievements stay hidden. Paste your own code in “My Profile via Code” to unlock your personal profile and secrets.',
     kpiScore: 'Score',
     kpiAch: (pct) => `Achievements (${pct}%)`,
     kpiLevels: 'Levels',
@@ -343,6 +374,10 @@ const I18N = Object.freeze({
     bdLevels: 'Levels (×10)',
     bdSecret: 'Secrets (×35)',
     bdPlatinum: 'Platinum',
+    bdShortRegular: (v) => `Regular +${v}`,
+    bdShortLevels: (v) => `Levels +${v}`,
+    bdShortSecret: (v) => `Secrets +${v}`,
+    bdShortPlatinum: (v) => `Platinum +${v}`,
     drawerDomains: {
       m: (v) => `💬 ${v} msgs`,
       k: (v) => `🎤 ${v} tracks`,
@@ -354,39 +389,66 @@ const I18N = Object.freeze({
     drawerUnlocked: (n) => `Unlocked (${n})`,
     drawerLocked: (n) => `Locked (${n})`,
     drawerUpdated: (d) => `Updated: ${d}`,
+    drawerUnrankedBadge: 'Unranked',
     secretMaskedTitle: '???',
-    secretMaskedCond: 'Secret achievement — unlocks automatically',
+    secretOwnLockedCond: 'Secret achievement — unlocks automatically',
     secretHiddenCond: 'Secret achievement — hidden from others',
-    profileTitle: 'My Profile via Code',
-    profileSubtitle: 'Paste your exported code from Neuro (Settings → Leaderboard) to view your own profile and unlocked/locked achievements (decoded 100% locally in your browser).',
+    secretUnlockedHiddenTag: 'Unlocked',
+    profileTitle: '✦ My Profile via Code',
+    profileSubtitle:
+      'Paste your single-use code from Neuro (Settings → Leaderboard) to view your live rank, score breakdown, and unlocked/locked achievements (including your own secrets).',
     profileBadge: 'LOCAL DECODE',
     profilePlaceholder: 'Paste your Neuro code (eyJ...)',
+    profileInputAria: 'Single-use Neuro profile code',
     profileSubmit: 'Open Profile',
+    profilePrivacyNote:
+      'Privacy: your code is decoded 100% locally in your browser; your raw pid never leaves this device.',
     profileOpenDrawer: 'My Achievements (Unlocked / Locked)',
     profileLogout: 'Sign Out',
-    profileNotRanked: 'Not ranked yet',
+    profileNotRanked: 'Not on board yet',
     profileSubmitCodeGh: 'Submit This Code via GitHub',
+    profileSubmitCodeEmail: 'Submit via Email',
+    profileEmptyCodeError: 'Paste a code exported from Neuro (Settings → Leaderboard).',
     devBtnLabel: '⚙ Dev',
     devBtnActive: '⚙ Dev: ON',
-    devTitle: 'Developer Mode',
-    devSubtitle: 'Password is configured in GitHub Secrets (LEADERBOARD_ADMIN_PASSWORD) and is never exposed in plaintext.',
+    devBtnAria: 'Developer Mode',
+    devBadge: 'DEV MODE',
+    devTitle: '✦ Developer Mode',
+    devSubtitle:
+      'Password is verified locally against PBKDF2 metadata in dev-meta.json (LEADERBOARD_ADMIN_PASSWORD) and kept strictly in memory until you exit.',
     devPlaceholder: 'Developer password',
+    devPasswordLabel: 'Admin password',
     devLogin: 'Unlock',
-    devLogout: 'Exit Developer Mode',
+    devChecking: 'Verifying…',
+    devLogout: 'Exit',
     devWrongPass: 'Incorrect developer password.',
-    devNotConfigured: 'LEADERBOARD_ADMIN_PASSWORD secret is not configured in GitHub Secrets yet.',
-    devActiveHint: 'Developer mode active: use Rename or Delete on any player row or profile drawer.',
+    devEmptyPass: 'Enter the developer password (at least 6 characters).',
+    devNotConfigured:
+      'LEADERBOARD_ADMIN_PASSWORD secret is not configured in GitHub Secrets or dev-meta.json is unavailable.',
+    devActiveHint:
+      'Developer mode active: Rename and Delete actions are enabled on every player row and inside player drawers.',
+    devDrawerLabel: 'Moderation',
     devRenameBtn: 'Rename',
     devDeleteBtn: 'Delete',
-    devRenamePrompt: (nick) => `Rename player "${nick}"`,
-    devNewNickPlaceholder: 'New nickname (2–24 chars)',
-    devConfirmRename: 'Sign & Open GitHub Issue',
-    devDeletePrompt: (nick, hash) => `Delete player "${nick}" (${hash}) from the leaderboard?`,
-    devConfirmDelete: 'Sign Deletion (GitHub Issue)',
+    devRenameModalTitle: '✦ Rename Player',
+    devDeleteModalTitle: '✦ Delete Player',
+    devNewNickLabel: 'New nickname (2–24 chars)',
+    devNewNickPlaceholder: 'Enter new nickname',
+    devNickError: 'Nickname must be between 2 and 24 characters.',
+    devConfirmRename: 'Sign Command',
+    devDeleteWarning:
+      'This single-use signed command removes the player from leaderboard.json once the GitHub Issue is submitted.',
+    devConfirmDelete: 'Sign Deletion',
     devCancel: 'Cancel',
-    devOpenIssueLink: 'Open Prefilled GitHub Issue ↗',
-    devSignedReady: 'Single-use admin command signed (HMAC) and copied. Submit the GitHub Issue to apply.',
-    footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD // PRIVACY-FIRST SIGNED SNAPSHOTS',
+    devClose: 'Close',
+    devSignedTitle: 'Single-use command signed (HMAC-SHA256)',
+    devSignedHint:
+      'Open the prefilled GitHub Issue to apply the action, or copy the signed command manually.',
+    devOpenIssueLink: 'Open GitHub Issue ↗',
+    devCopyCommand: 'Copy Command',
+    devCopiedFlash: 'Copied!',
+    devSignError: 'Could not sign developer moderation command.',
+    footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · PRIVACY-FIRST SIGNED SNAPSHOTS',
     footerRepo: 'GitHub Repository',
     footerSubmit: 'Submit Code (Issue)',
   },
@@ -417,6 +479,27 @@ function safeStorageSet(key, val) {
   } catch {
     // Ignore storage quota / private-mode restrictions.
   }
+}
+
+function safeStorageRemove(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage restrictions.
+  }
+}
+
+async function safeCopyToClipboard(text) {
+  if (typeof text !== 'string' || !text) return false;
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 function setElementHidden(node, isHidden) {
@@ -501,12 +584,11 @@ const state = {
   myPidHash: '',
   myProfile: null, // { code, pidHash, record } decoded locally from user's Neuro code
   profileError: '',
-  devPanelOpen: false,
+  profileDraft: '',
   devUnlocked: false,
   devPassword: '', // kept strictly in memory
-  devError: '',
-  devPendingAction: null, // { op: 'rename'|'delete', pidHash, currentNick }
-  devSignedUrl: '',
+  activeModal: null, // null | { type: 'dev-auth', error, busy } | { type: 'dev-rename'|'dev-delete', pidHash, currentNick, draftNick, error, signedToken, issueUrl, copied }
+  modalTriggerEl: null,
   loading: true,
   error: null,
   sourceMode: 'live', // 'live' | 'cache' | 'offline'
@@ -570,6 +652,22 @@ function groupTitle(groupName) {
 
 function getActiveRawRecords() {
   return Array.isArray(state.liveRecords) ? state.liveRecords : [];
+}
+
+function buildPrefilledGithubSubmitUrl(code, title = '') {
+  const params = new URLSearchParams();
+  params.set('template', 'leaderboard.yml');
+  if (title) params.set('title', title);
+  if (code) params.set('code', code);
+  return `https://github.com/NweroAI/nwero-leaderboard/issues/new?${params.toString()}`;
+}
+
+function buildPrefilledEmailSubmitUrl(code) {
+  const subject = '[Leaderboard Submission] Neuro';
+  const body = code ? `${code}\n` : '';
+  return `mailto:achievementsnwero@gmail.com?subject=${encodeURIComponent(subject)}${
+    body ? `&body=${encodeURIComponent(body)}` : ''
+  }`;
 }
 
 function createAchievementSprite(ach, { className = '', size = 28, alt = '' } = {}) {
@@ -652,12 +750,15 @@ function applyLang(nextLang, persist = true) {
   mountedShell = null;
   syncStaticChrome();
   renderBanners();
+  renderDevStatusStrip();
+  renderProfileCard();
   renderMain();
   if (state.drawerPidHash || state.drawerCustomRecord) {
     renderDrawer();
   }
-  renderProfileCard();
-  renderDevPanel();
+  if (state.activeModal) {
+    renderModal();
+  }
 }
 
 function syncStaticChrome() {
@@ -690,8 +791,8 @@ function syncStaticChrome() {
   const devBtn = document.getElementById('lb-dev-toggle');
   if (devBtn) {
     devBtn.textContent = state.devUnlocked ? tr.devBtnActive : tr.devBtnLabel;
+    devBtn.setAttribute('aria-label', tr.devBtnAria);
     devBtn.setAttribute('aria-pressed', state.devUnlocked ? 'true' : 'false');
-    devBtn.setAttribute('aria-expanded', state.devPanelOpen ? 'true' : 'false');
   }
 
   const heroTitle = document.getElementById('lb-hero-title');
@@ -702,6 +803,9 @@ function syncStaticChrome() {
 
   const heroGh = document.getElementById('lb-hero-github');
   if (heroGh) heroGh.textContent = tr.submitGithub;
+
+  const heroGmail = document.getElementById('lb-hero-gmail');
+  if (heroGmail) heroGmail.textContent = tr.submitGmail;
 
   const heroEmail = document.getElementById('lb-hero-email');
   if (heroEmail) heroEmail.textContent = tr.submitEmail;
@@ -749,6 +853,9 @@ function syncStaticChrome() {
   const ctaGh = document.getElementById('lb-cta-github');
   if (ctaGh) ctaGh.textContent = tr.submitGithub;
 
+  const ctaGmail = document.getElementById('lb-cta-gmail');
+  if (ctaGmail) ctaGmail.textContent = tr.submitGmail;
+
   const ctaEmail = document.getElementById('lb-cta-email');
   if (ctaEmail) ctaEmail.textContent = tr.submitEmail;
 
@@ -786,7 +893,7 @@ function renderBanners() {
         el(
           'span',
           { className: 'lb-source-pill' },
-          el('span', { className: 'lb-source-dot', 'aria-hidden': 'true' }),
+          el('span', { className: 'lb-source-square', 'aria-hidden': 'true' }),
           el('span', null, sourceLabel)
         ),
         el('span', { className: 'lb-offline-meta' }, `${tr.sourceUpdatedPrefix}${stamp} ${tr.sourceOfflineNote}`),
@@ -817,6 +924,942 @@ function renderBanners() {
     slot.style.gap = '10px';
   }
 }
+
+/* ==========================================================================
+   Personal Profile by Code ("Мой профиль по коду")
+   ========================================================================== */
+
+function restoreSavedProfile() {
+  const raw = safeStorageGet(STORAGE_KEYS.profile);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.code !== 'string' ||
+      !PID_HASH_RE.test(String(parsed.pidHash || '')) ||
+      !parsed.record ||
+      typeof parsed.record.u !== 'string' ||
+      !Array.isArray(parsed.record.a)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveProfile(profile) {
+  safeStorageSet(STORAGE_KEYS.profile, JSON.stringify(profile));
+}
+
+async function signInWithProfileCode(rawInput) {
+  const tr = t();
+  const trimmed = String(rawInput ?? '').trim();
+  state.profileDraft = trimmed;
+  if (!trimmed) {
+    state.profileError = tr.profileEmptyCodeError;
+    renderProfileCard();
+    return false;
+  }
+
+  try {
+    const decoded = await decodePlayerExportCode(trimmed);
+    state.myProfile = decoded;
+    state.myPidHash = decoded.pidHash;
+    state.profileError = '';
+    state.profileDraft = '';
+    saveProfile(decoded);
+    safeStorageSet(STORAGE_KEYS.me, decoded.pidHash);
+    renderProfileCard();
+    renderMain();
+    if (state.drawerPidHash || state.drawerCustomRecord) {
+      renderDrawer();
+    }
+    return true;
+  } catch (err) {
+    state.profileError = err instanceof Error ? err.message : tr.profileEmptyCodeError;
+    renderProfileCard();
+    return false;
+  }
+}
+
+function signOutProfile() {
+  const prevHash = state.myProfile?.pidHash || '';
+  state.myProfile = null;
+  state.profileError = '';
+  state.profileDraft = '';
+  safeStorageRemove(STORAGE_KEYS.profile);
+
+  if (prevHash && state.myPidHash === prevHash) {
+    state.myPidHash = '';
+    safeStorageRemove(STORAGE_KEYS.me);
+  }
+  if (state.drawerCustomRecord && (!prevHash || state.drawerCustomRecord.pidHash === prevHash)) {
+    closeDrawer();
+  }
+
+  renderProfileCard();
+  renderMain();
+  if (state.drawerPidHash) {
+    renderDrawer();
+  }
+}
+
+function openOwnProfileDrawer(triggerEl = null) {
+  if (!state.myProfile) return;
+  const liveRec = findCurrentPlayerRecord(state.myProfile.pidHash);
+  const decoded = state.myProfile.record;
+  const mergedRecord = {
+    ...decoded,
+    globalRank: liveRec ? liveRec.globalRank : null,
+  };
+  state.drawerPidHash = mergedRecord.pidHash;
+  state.drawerCustomRecord = mergedRecord;
+  state.drawerFilter = 'all';
+  state.drawerTriggerEl = triggerEl || document.activeElement;
+  renderDrawer();
+}
+
+function renderProfileCard() {
+  const slot = document.getElementById('lb-profile-slot');
+  if (!slot) return;
+  const tr = t();
+
+  if (!state.myProfile) {
+    const inputEl = el('input', {
+      type: 'text',
+      id: 'lb-profile-input',
+      className: 'lb-input lb-profile-input',
+      placeholder: tr.profilePlaceholder,
+      'aria-label': tr.profileInputAria,
+      autocomplete: 'off',
+      spellcheck: 'false',
+      raw: true,
+      value: state.profileDraft,
+      dataset: {
+        testid: 'lb-profile-input',
+        invalid: state.profileError ? 'true' : 'false',
+      },
+      onInput: (e) => {
+        state.profileDraft = e.target.value;
+        if (state.profileError) {
+          state.profileError = '';
+          e.target.dataset.invalid = 'false';
+          const errEl = slot.querySelector('[data-testid="lb-profile-error"]');
+          if (errEl) setElementHidden(errEl, true);
+        }
+      },
+    });
+
+    const formEl = el(
+      'form',
+      {
+        className: 'lb-profile-form',
+        onSubmit: (e) => {
+          e.preventDefault();
+          void signInWithProfileCode(inputEl.value);
+        },
+      },
+      inputEl,
+      el(
+        'button',
+        {
+          type: 'submit',
+          className: 'lb-btn lb-btn--primary',
+          dataset: { testid: 'lb-profile-submit' },
+        },
+        tr.profileSubmit
+      )
+    );
+
+    const errorNode = state.profileError
+      ? el(
+          'div',
+          {
+            className: 'lb-field-error',
+            role: 'alert',
+            dataset: { testid: 'lb-profile-error' },
+          },
+          state.profileError
+        )
+      : null;
+
+    const card = el(
+      'section',
+      {
+        className: 'lb-profile-card',
+        'aria-labelledby': 'lb-profile-heading',
+        dataset: { testid: 'lb-profile-card', signedIn: 'false' },
+      },
+      el(
+        'div',
+        { className: 'lb-profile-head' },
+        el(
+          'div',
+          null,
+          el('h2', { id: 'lb-profile-heading', className: 'lb-profile-title' }, tr.profileTitle),
+          el('p', { className: 'lb-profile-subtitle' }, tr.profileSubtitle)
+        ),
+        el('span', { className: 'lb-profile-badge' }, tr.profileBadge)
+      ),
+      formEl,
+      errorNode,
+      el(
+        'div',
+        { className: 'lb-profile-privacy', dataset: { testid: 'lb-profile-privacy' } },
+        tr.profilePrivacyNote
+      )
+    );
+
+    slot.replaceChildren(card);
+    return;
+  }
+
+  // Signed-in Personal Profile Panel
+  const { code, pidHash, record } = state.myProfile;
+  const liveRec = findCurrentPlayerRecord(pidHash);
+  const rank = liveRec ? liveRec.globalRank : null;
+  const unlockedCount = record.a.length;
+  const pct = Math.round((unlockedCount / TOTAL_ACHIEVEMENTS) * 100);
+  const lvTotal = totalLevels(record.a, record.lv);
+  const breakdown = computeScoreBreakdown(record.a, record.lv);
+  const rankMod = rank && rank >= 1 && rank <= 3 ? ` lb-rank-badge--${rank}` : '';
+
+  const rankBadge = rank
+    ? el(
+        'span',
+        {
+          className: `lb-rank-badge${rankMod}`,
+          dataset: { testid: 'lb-profile-rank' },
+        },
+        `#${rank}`
+      )
+    : el(
+        'span',
+        {
+          className: 'lb-profile-unranked',
+          dataset: { testid: 'lb-profile-rank' },
+        },
+        tr.profileNotRanked
+      );
+
+  const openDrawerBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'lb-btn lb-btn--primary',
+      dataset: { testid: 'lb-profile-open-drawer' },
+      onClick: (e) => openOwnProfileDrawer(e.currentTarget),
+    },
+    tr.profileOpenDrawer
+  );
+
+  const jumpBtn = rank
+    ? el(
+        'button',
+        {
+          type: 'button',
+          className: 'lb-btn',
+          dataset: { testid: 'lb-profile-jump' },
+          onClick: () => jumpToMyRank(),
+        },
+        tr.jumpMyRank
+      )
+    : null;
+
+  const card = el(
+    'section',
+    {
+      className: 'lb-profile-card lb-profile-card--signed',
+      'aria-labelledby': 'lb-profile-heading',
+      dataset: { testid: 'lb-profile-card', signedIn: 'true' },
+    },
+    el(
+      'div',
+      { className: 'lb-profile-identity' },
+      el(
+        'div',
+        { className: 'lb-profile-id-left' },
+        rankBadge,
+        el(
+          'span',
+          {
+            id: 'lb-profile-heading',
+            className: 'lb-profile-nick',
+            raw: true,
+            dataset: { testid: 'lb-profile-nick' },
+          },
+          record.u
+        ),
+        el('span', { className: 'lb-you-pill' }, tr.youBadge),
+        el('span', { className: 'lb-profile-mode-pill' }, tr.ownProfileBadge)
+      ),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'lb-btn lb-btn--sm lb-btn--ghost',
+          dataset: { testid: 'lb-profile-logout' },
+          onClick: () => signOutProfile(),
+        },
+        tr.profileLogout
+      )
+    ),
+    el(
+      'div',
+      { className: 'lb-profile-metrics' },
+      el(
+        'div',
+        { className: 'lb-profile-metric-box' },
+        el(
+          'div',
+          { className: 'lb-profile-score-row' },
+          el('span', { className: 'lb-profile-score-val' }, formatInt(record.s)),
+          el('span', { className: 'lb-profile-score-unit' }, 'pts')
+        ),
+        el(
+          'div',
+          { className: 'lb-profile-tier-row' },
+          el('span', { className: 'lb-profile-tier-tag' }, tr.bdShortRegular(formatInt(breakdown.regular))),
+          el('span', { className: 'lb-profile-tier-tag' }, tr.bdShortLevels(formatInt(breakdown.levels))),
+          el('span', { className: 'lb-profile-tier-tag' }, tr.bdShortSecret(formatInt(breakdown.secret))),
+          breakdown.platinum > 0
+            ? el('span', { className: 'lb-profile-tier-tag' }, tr.bdShortPlatinum(formatInt(breakdown.platinum)))
+            : null
+        )
+      ),
+      el(
+        'div',
+        { className: 'lb-profile-metric-box' },
+        el(
+          'div',
+          { className: 'lb-profile-progress-head' },
+          el('strong', null, `${unlockedCount} / ${TOTAL_ACHIEVEMENTS} (${pct}%)`),
+          el('span', null, tr.levelsShort(lvTotal))
+        ),
+        el(
+          'div',
+          {
+            className: `lb-progress${record.a.includes('a51') ? ' lb-progress--gold' : ''}`,
+            'aria-hidden': 'true',
+          },
+          el('span', { className: 'lb-progress-fill', style: { width: `${pct}%` } })
+        ),
+        el(
+          'div',
+          { className: 'lb-domain-stats' },
+          buildDomainPill('m', '💬', record.m),
+          buildDomainPill('k', '🎤', record.k),
+          buildDomainPill('d', '🔥', record.d),
+          buildDomainPill('p', '🍪', record.p)
+        )
+      )
+    ),
+    el(
+      'div',
+      { className: 'lb-profile-actions' },
+      openDrawerBtn,
+      jumpBtn,
+      el(
+        'a',
+        {
+          className: 'lb-btn lb-btn--github',
+          href: buildPrefilledGithubSubmitUrl(code),
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          dataset: { testid: 'lb-profile-submit-gh' },
+        },
+        tr.profileSubmitCodeGh
+      ),
+      el(
+        'a',
+        {
+          className: 'lb-btn lb-btn--email',
+          href: buildPrefilledEmailSubmitUrl(code),
+          dataset: { testid: 'lb-profile-submit-email' },
+        },
+        tr.profileSubmitCodeEmail
+      )
+    )
+  );
+
+  slot.replaceChildren(card);
+}
+
+/* ==========================================================================
+   Password-Protected Developer / Moderation Mode (In-Page Flat Modals)
+   ========================================================================== */
+
+function renderDevStatusStrip() {
+  const slot = document.getElementById('lb-dev-slot');
+  if (!slot) return;
+  const tr = t();
+
+  if (!state.devUnlocked) {
+    slot.replaceChildren();
+    setElementHidden(slot, true);
+    return;
+  }
+
+  const bar = el(
+    'div',
+    {
+      className: 'lb-dev-bar',
+      role: 'status',
+      'aria-live': 'polite',
+      dataset: { testid: 'lb-dev-bar' },
+    },
+    el(
+      'div',
+      { className: 'lb-dev-bar-body' },
+      el('span', { className: 'lb-dev-badge' }, tr.devBadge),
+      el('span', { className: 'lb-dev-bar-text' }, tr.devActiveHint)
+    ),
+    el(
+      'button',
+      {
+        type: 'button',
+        className: 'lb-btn lb-btn--sm lb-btn--danger',
+        dataset: { testid: 'lb-dev-logout' },
+        onClick: () => exitDevMode(),
+      },
+      tr.devLogout
+    )
+  );
+
+  slot.replaceChildren(bar);
+  setElementHidden(slot, false);
+}
+
+function exitDevMode() {
+  state.devUnlocked = false;
+  state.devPassword = '';
+  if (state.activeModal) {
+    closeModal();
+  }
+  syncStaticChrome();
+  renderDevStatusStrip();
+  updatePopulatedShellResults();
+  if (state.drawerPidHash || state.drawerCustomRecord) {
+    renderDrawer();
+  }
+}
+
+function openDevAuthModal(triggerEl = null) {
+  if (state.devUnlocked) {
+    const logoutBtn = document.querySelector('[data-testid="lb-dev-logout"]');
+    if (logoutBtn && typeof logoutBtn.focus === 'function') {
+      logoutBtn.focus();
+    }
+    return;
+  }
+  state.modalTriggerEl = triggerEl || document.activeElement;
+  state.activeModal = {
+    type: 'dev-auth',
+    error: '',
+    busy: false,
+  };
+  renderModal();
+}
+
+function openDevActionModal(op, rec, triggerEl = null) {
+  if (!state.devUnlocked || !state.devPassword || !rec) return;
+  state.modalTriggerEl = triggerEl || document.activeElement;
+  state.activeModal = {
+    type: op === 'rename' ? 'dev-rename' : 'dev-delete',
+    pidHash: rec.pidHash,
+    currentNick: rec.u,
+    draftNick: rec.u,
+    error: '',
+    signedToken: '',
+    issueUrl: '',
+    copied: false,
+  };
+  renderModal();
+}
+
+function closeModal() {
+  const root = document.getElementById('lb-modal-root');
+  if (root) {
+    root.replaceChildren();
+  }
+  state.activeModal = null;
+  if (!state.drawerPidHash && !state.drawerCustomRecord) {
+    document.body.style.overflow = '';
+  }
+  const returnTo = state.modalTriggerEl;
+  state.modalTriggerEl = null;
+  if (returnTo && typeof returnTo.focus === 'function' && returnTo.isConnected) {
+    returnTo.focus();
+  }
+}
+
+async function handleDevAuthSubmit(rawPassword) {
+  const tr = t();
+  if (!state.activeModal || state.activeModal.type !== 'dev-auth') return;
+  const password = String(rawPassword ?? '').trim();
+  if (password.length < 6) {
+    state.activeModal.error = tr.devEmptyPass;
+    renderModal();
+    return;
+  }
+
+  state.activeModal.busy = true;
+  state.activeModal.error = '';
+  renderModal();
+
+  try {
+    const resp = await window.fetch('./dev-meta.json', { cache: 'no-cache' });
+    if (!resp.ok) {
+      throw new Error('DEV_META_MISSING');
+    }
+    const meta = await resp.json();
+    if (!meta || meta.enabled !== true) {
+      if (state.activeModal?.type === 'dev-auth') {
+        state.activeModal.busy = false;
+        state.activeModal.error = tr.devNotConfigured;
+        renderModal();
+      }
+      return;
+    }
+
+    const ok = await verifyDevPasswordHash(password, meta);
+    if (!ok) {
+      if (state.activeModal?.type === 'dev-auth') {
+        state.activeModal.busy = false;
+        state.activeModal.error = tr.devWrongPass;
+        renderModal();
+      }
+      return;
+    }
+
+    state.devUnlocked = true;
+    state.devPassword = password;
+    closeModal();
+    syncStaticChrome();
+    renderDevStatusStrip();
+    updatePopulatedShellResults();
+    if (state.drawerPidHash || state.drawerCustomRecord) {
+      renderDrawer();
+    }
+  } catch {
+    if (state.activeModal?.type === 'dev-auth') {
+      state.activeModal.busy = false;
+      state.activeModal.error = tr.devNotConfigured;
+      renderModal();
+    }
+  }
+}
+
+async function handleDevRenameConfirm(rawNick) {
+  const tr = t();
+  const modal = state.activeModal;
+  if (!modal || modal.type !== 'dev-rename') return;
+
+  const cleanNick = String(rawNick ?? '').trim().replace(/\s+/g, ' ');
+  modal.draftNick = cleanNick;
+  if (cleanNick.length < 2 || cleanNick.length > 24) {
+    modal.error = tr.devNickError;
+    renderModal();
+    return;
+  }
+
+  try {
+    const token = await encodeAdminCommandToken(
+      { op: 'rename', pidHash: modal.pidHash, u: cleanNick },
+      state.devPassword
+    );
+    modal.error = '';
+    modal.signedToken = token;
+    modal.issueUrl = buildPrefilledGithubSubmitUrl(token, '[Leaderboard Admin] Rename');
+    modal.copied = await safeCopyToClipboard(token);
+    renderModal();
+  } catch (err) {
+    modal.error = err instanceof Error ? err.message : tr.devSignError;
+    renderModal();
+  }
+}
+
+async function handleDevDeleteConfirm() {
+  const tr = t();
+  const modal = state.activeModal;
+  if (!modal || modal.type !== 'dev-delete') return;
+
+  try {
+    const token = await encodeAdminCommandToken(
+      { op: 'delete', pidHash: modal.pidHash },
+      state.devPassword
+    );
+    modal.error = '';
+    modal.signedToken = token;
+    modal.issueUrl = buildPrefilledGithubSubmitUrl(token, '[Leaderboard Admin] Delete');
+    modal.copied = await safeCopyToClipboard(token);
+    renderModal();
+  } catch (err) {
+    modal.error = err instanceof Error ? err.message : tr.devSignError;
+    renderModal();
+  }
+}
+
+function buildSignedCommandModalBody(modal) {
+  const tr = t();
+  const tokenBox = el('input', {
+    type: 'text',
+    readonly: true,
+    className: 'lb-code-box',
+    raw: true,
+    value: modal.signedToken,
+    'aria-label': tr.devSignedTitle,
+    dataset: { testid: 'lb-dev-token-box' },
+  });
+
+  const copyStatusEl = el(
+    'span',
+    {
+      className: 'lb-copy-status',
+      role: 'status',
+      'aria-live': 'polite',
+    },
+    modal.copied ? tr.devCopiedFlash : ''
+  );
+
+  return [
+    el(
+      'div',
+      {
+        className: 'lb-modal-signed',
+        dataset: { testid: 'lb-dev-signed-result' },
+      },
+      el('div', { className: 'lb-modal-signed-title' }, tr.devSignedTitle),
+      el('p', { className: 'lb-modal-text' }, tr.devSignedHint),
+      tokenBox
+    ),
+    el(
+      'div',
+      { className: 'lb-modal-actions' },
+      copyStatusEl,
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'lb-btn lb-btn--sm',
+          dataset: { testid: 'lb-dev-copy-token' },
+          onClick: async () => {
+            const ok = await safeCopyToClipboard(modal.signedToken);
+            modal.copied = ok;
+            copyStatusEl.textContent = ok ? tr.devCopiedFlash : '';
+            if (typeof tokenBox.select === 'function') tokenBox.select();
+          },
+        },
+        tr.devCopyCommand
+      ),
+      el(
+        'a',
+        {
+          className: 'lb-btn lb-btn--sm lb-btn--primary',
+          href: modal.issueUrl,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          dataset: { testid: 'lb-dev-issue-link' },
+        },
+        tr.devOpenIssueLink
+      ),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'lb-btn lb-btn--sm lb-btn--ghost',
+          onClick: () => closeModal(),
+        },
+        tr.devClose
+      )
+    ),
+  ];
+}
+
+function renderModal() {
+  const root = document.getElementById('lb-modal-root');
+  if (!root) return;
+  const modal = state.activeModal;
+  if (!modal) {
+    root.replaceChildren();
+    return;
+  }
+
+  const tr = t();
+  const closeBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'lb-btn lb-btn--icon',
+      'aria-label': tr.devClose,
+      dataset: { testid: 'lb-modal-close' },
+      onClick: () => closeModal(),
+    },
+    '✕'
+  );
+
+  let titleText = '';
+  let bodyNodes = [];
+  let focusTarget = closeBtn;
+  let testId = 'lb-dev-modal';
+  let opAttr = undefined;
+
+  if (modal.type === 'dev-auth') {
+    titleText = tr.devTitle;
+    testId = 'lb-dev-modal';
+    const pwInput = el('input', {
+      type: 'password',
+      id: 'lb-dev-password',
+      className: 'lb-input',
+      placeholder: tr.devPlaceholder,
+      autocomplete: 'off',
+      disabled: modal.busy,
+      dataset: {
+        testid: 'lb-dev-password-input',
+        invalid: modal.error ? 'true' : 'false',
+      },
+    });
+    focusTarget = pwInput;
+
+    const form = el(
+      'form',
+      {
+        className: 'lb-modal-field',
+        onSubmit: (e) => {
+          e.preventDefault();
+          void handleDevAuthSubmit(pwInput.value);
+        },
+      },
+      el('label', { className: 'lb-modal-label-row', for: 'lb-dev-password' }, tr.devPasswordLabel),
+      pwInput,
+      el(
+        'div',
+        {
+          className: 'lb-modal-error-slot',
+          role: 'alert',
+          dataset: { testid: 'lb-dev-error' },
+        },
+        modal.error || ''
+      ),
+      el(
+        'div',
+        { className: 'lb-modal-actions' },
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'lb-btn lb-btn--sm lb-btn--ghost',
+            onClick: () => closeModal(),
+          },
+          tr.devCancel
+        ),
+        el(
+          'button',
+          {
+            type: 'submit',
+            className: 'lb-btn lb-btn--sm lb-btn--primary',
+            disabled: modal.busy,
+            dataset: { testid: 'lb-dev-login-btn' },
+          },
+          modal.busy ? tr.devChecking : tr.devLogin
+        )
+      )
+    );
+
+    bodyNodes = [el('p', { className: 'lb-modal-text' }, tr.devSubtitle), form];
+  } else if (modal.type === 'dev-rename') {
+    titleText = tr.devRenameModalTitle;
+    testId = 'lb-dev-action-modal';
+    opAttr = 'rename';
+
+    const targetBox = el(
+      'div',
+      { className: 'lb-modal-target' },
+      el('span', { className: 'lb-modal-target-nick', raw: true }, modal.currentNick),
+      el('span', { className: 'lb-modal-target-hash' }, `pidHash: ${modal.pidHash}`)
+    );
+
+    if (modal.signedToken) {
+      bodyNodes = [targetBox, ...buildSignedCommandModalBody(modal)];
+    } else {
+      const charCountSpan = el('span', { className: 'lb-char-count' }, `${modal.draftNick.length} / 24`);
+      const nickInput = el('input', {
+        type: 'text',
+        id: 'lb-dev-rename-input',
+        className: 'lb-input',
+        minlength: '2',
+        maxlength: '24',
+        raw: true,
+        placeholder: tr.devNewNickPlaceholder,
+        value: modal.draftNick,
+        dataset: {
+          testid: 'lb-dev-rename-input',
+          invalid: modal.error ? 'true' : 'false',
+        },
+        onInput: (e) => {
+          modal.draftNick = e.target.value;
+          charCountSpan.textContent = `${e.target.value.trim().length} / 24`;
+        },
+      });
+      focusTarget = nickInput;
+
+      const form = el(
+        'form',
+        {
+          className: 'lb-modal-field',
+          onSubmit: (e) => {
+            e.preventDefault();
+            void handleDevRenameConfirm(nickInput.value);
+          },
+        },
+        el(
+          'label',
+          { className: 'lb-modal-label-row', for: 'lb-dev-rename-input' },
+          el('span', null, tr.devNewNickLabel),
+          charCountSpan
+        ),
+        nickInput,
+        el(
+          'div',
+          {
+            className: 'lb-modal-error-slot',
+            role: 'alert',
+            dataset: { testid: 'lb-dev-action-error' },
+          },
+          modal.error || ''
+        ),
+        el(
+          'div',
+          { className: 'lb-modal-actions' },
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'lb-btn lb-btn--sm lb-btn--ghost',
+              onClick: () => closeModal(),
+            },
+            tr.devCancel
+          ),
+          el(
+            'button',
+            {
+              type: 'submit',
+              className: 'lb-btn lb-btn--sm lb-btn--primary',
+              dataset: { testid: 'lb-dev-confirm-btn' },
+            },
+            tr.devConfirmRename
+          )
+        )
+      );
+
+      bodyNodes = [targetBox, form];
+    }
+  } else if (modal.type === 'dev-delete') {
+    titleText = tr.devDeleteModalTitle;
+    testId = 'lb-dev-action-modal';
+    opAttr = 'delete';
+
+    const targetBox = el(
+      'div',
+      { className: 'lb-modal-target' },
+      el('span', { className: 'lb-modal-target-nick', raw: true }, modal.currentNick),
+      el('span', { className: 'lb-modal-target-hash' }, `pidHash: ${modal.pidHash}`)
+    );
+
+    if (modal.signedToken) {
+      bodyNodes = [targetBox, ...buildSignedCommandModalBody(modal)];
+    } else {
+      const confirmBtn = el(
+        'button',
+        {
+          type: 'button',
+          className: 'lb-btn lb-btn--sm lb-btn--danger',
+          dataset: { testid: 'lb-dev-confirm-btn' },
+          onClick: () => void handleDevDeleteConfirm(),
+        },
+        tr.devConfirmDelete
+      );
+
+      bodyNodes = [
+        targetBox,
+        el('div', { className: 'lb-modal-warning', role: 'note' }, tr.devDeleteWarning),
+        el(
+          'div',
+          {
+            className: 'lb-modal-error-slot',
+            role: 'alert',
+            dataset: { testid: 'lb-dev-action-error' },
+          },
+          modal.error || ''
+        ),
+        el(
+          'div',
+          { className: 'lb-modal-actions' },
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'lb-btn lb-btn--sm lb-btn--ghost',
+              onClick: () => closeModal(),
+            },
+            tr.devCancel
+          ),
+          confirmBtn
+        ),
+      ];
+    }
+  }
+
+  const dialogEl = el(
+    'div',
+    {
+      className: 'lb-modal',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'lb-modal-title',
+      tabindex: '-1',
+      dataset: {
+        testid: testId,
+        ...(opAttr ? { op: opAttr } : {}),
+      },
+    },
+    el(
+      'header',
+      { className: 'lb-modal-header' },
+      el('h2', { id: 'lb-modal-title', className: 'lb-modal-title' }, titleText),
+      closeBtn
+    ),
+    el('div', { className: 'lb-modal-body' }, ...bodyNodes)
+  );
+
+  const backdrop = el(
+    'div',
+    {
+      className: 'lb-modal-backdrop',
+      role: 'presentation',
+      dataset: { open: 'true', testid: 'lb-modal-backdrop' },
+      onClick: (event) => {
+        if (event.target === backdrop) {
+          closeModal();
+        }
+      },
+    },
+    dialogEl
+  );
+
+  root.replaceChildren(backdrop);
+  document.body.style.overflow = 'hidden';
+  if (focusTarget && typeof focusTarget.focus === 'function') {
+    focusTarget.focus();
+  }
+}
+
+/* ==========================================================================
+   Main Sections: Skeleton, Error, Empty, Stats, Podium, Toolbar, Table
+   ========================================================================== */
 
 function buildSkeletonSection() {
   const tr = t();
@@ -899,6 +1942,26 @@ function buildEmptySection() {
     },
   });
 
+  const profileActionBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'lb-btn',
+      onClick: (e) => {
+        if (state.myProfile) {
+          openOwnProfileDrawer(e.currentTarget);
+        } else {
+          const input = document.getElementById('lb-profile-input');
+          if (input && typeof input.focus === 'function') {
+            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            input.focus();
+          }
+        }
+      },
+    },
+    state.myProfile ? tr.emptyOpenMyProfile : tr.emptyEnterCode
+  );
+
   return el(
     'section',
     {
@@ -920,7 +1983,16 @@ function buildEmptySection() {
           rel: 'noopener noreferrer',
         },
         tr.emptySubmitFirst
-      )
+      ),
+      el(
+        'a',
+        {
+          className: 'lb-btn lb-btn--email',
+          href: EMAIL_SUBMIT_URL,
+        },
+        tr.submitEmail
+      ),
+      profileActionBtn
     )
   );
 }
@@ -929,12 +2001,12 @@ function buildStatsGrid(stats) {
   const tr = t();
 
   let rarestBody;
-  if (stats.rarestUnlocked) {
+  if (stats.rarestUnlocked && !stats.rarestUnlocked.ach?.secret) {
     const { ach, pct, count } = stats.rarestUnlocked;
     rarestBody = el(
       'div',
       { className: 'lb-stat-rarest' },
-      createAchievementSprite(ach, { className: 'lb-stat-rarest-icon', size: 44, alt: '' }),
+      createAchievementSprite(ach, { className: 'lb-stat-rarest-icon', size: 40, alt: '' }),
       el(
         'div',
         { className: 'lb-stat-rarest-info' },
@@ -974,7 +2046,10 @@ function buildStatsGrid(stats) {
       el(
         'div',
         { className: 'lb-progress', 'aria-hidden': 'true' },
-        el('span', { className: 'lb-progress-fill', style: { width: `${Math.min(100, Math.max(0, stats.avgCompletionPct))}%` } })
+        el('span', {
+          className: 'lb-progress-fill',
+          style: { width: `${Math.min(100, Math.max(0, stats.avgCompletionPct))}%` },
+        })
       ),
       el('div', { className: 'lb-stat-sub' }, tr.statCompletionSub(stats.avgUnlockedCount))
     ),
@@ -1015,12 +2090,9 @@ function buildDomainPill(metricKey, glyph, val) {
   );
 }
 
-function isOwnCodeProfile(pidHash) {
-  return Boolean(pidHash && state.myProfile && state.myProfile.pidHash === pidHash);
-}
-
-function buildBadgeStrip(rec, rarityMap, { extraClass = '', limit = 4, iconSize = 22, revealSecrets = false } = {}) {
-  const { visible, remainingCount } = selectHighlightBadges(rec, rarityMap, limit, revealSecrets);
+function buildBadgeStrip(rec, rarityMap, { extraClass = '', limit = 4, iconSize = 20 } = {}) {
+  // Secret achievements are strictly hidden on public podium cards & table rows.
+  const { visible, remainingCount } = selectHighlightBadges(rec, rarityMap, limit, false);
   const children = visible.map(({ ach, tier }) => {
     const title = achTitle(ach);
     return el(
@@ -1072,7 +2144,7 @@ function buildPodiumSection(rankedRecords, rarityMap) {
         className: `lb-podium-card lb-podium-card--${rank}${isYou ? ' lb-podium-card--you' : ''}`,
         tabindex: '0',
         role: 'button',
-        dataset: { pid: rec.pidHash },
+        dataset: { pid: rec.pidHash, rank: String(rank) },
         'aria-label': tr.podiumCardAria(rank, rec.u, formatInt(rec.s)),
       },
       el(
@@ -1120,12 +2192,7 @@ function buildPodiumSection(rankedRecords, rarityMap) {
         buildDomainPill('d', '🔥', rec.d),
         buildDomainPill('p', '🍪', rec.p)
       ),
-      buildBadgeStrip(rec, rarityMap, {
-        extraClass: 'lb-podium-badges',
-        limit: 5,
-        iconSize: 22,
-        revealSecrets: isOwnCodeProfile(rec.pidHash),
-      })
+      buildBadgeStrip(rec, rarityMap, { extraClass: 'lb-podium-badges', limit: 5, iconSize: 20 })
     );
 
     attachPlayerActivation(card, rec.pidHash);
@@ -1139,7 +2206,7 @@ function buildPodiumSection(rankedRecords, rarityMap) {
       'aria-label': tr.podiumAria,
       dataset: { testid: 'lb-podium' },
     },
-    el('div', { className: 'lb-podium' }, ...cards)
+    el('div', { className: `lb-podium lb-podium--count-${top3.length}` }, ...cards)
   );
 }
 
@@ -1295,6 +2362,7 @@ function createToolbarShell() {
   );
   groupSelect.value = state.filters.group;
 
+  // Strictly exclude secret achievements (a03, a04, a07, a10) from the public filter dropdown.
   const achSelect = el(
     'select',
     {
@@ -1306,9 +2374,7 @@ function createToolbarShell() {
       },
     },
     el('option', { value: '' }, tr.filterAnyAch),
-    ...CATALOG.filter((ach) => !ach.secret).map((ach) =>
-      el('option', { value: ach.id }, `${ach.id} · ${achTitle(ach)}`)
-    )
+    ...PUBLIC_CATALOG.map((ach) => el('option', { value: ach.id }, `${ach.id} · ${achTitle(ach)}`))
   );
   achSelect.value = state.filters.achievementId;
 
@@ -1442,6 +2508,39 @@ function buildPlayerRow(rec, rarityMap, activeQuery) {
 
   const rankModifier = rank >= 1 && rank <= 3 ? ` lb-rank-badge--${rank}` : '';
 
+  const devActionsNode = state.devUnlocked
+    ? el(
+        'div',
+        { className: 'lb-dev-row-actions' },
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'lb-btn lb-btn--xs',
+            dataset: { testid: 'lb-dev-rename-btn', pid: rec.pidHash },
+            onClick: (event) => {
+              event.stopPropagation();
+              openDevActionModal('rename', rec, event.currentTarget);
+            },
+          },
+          tr.devRenameBtn
+        ),
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'lb-btn lb-btn--xs lb-btn--danger',
+            dataset: { testid: 'lb-dev-delete-btn', pid: rec.pidHash },
+            onClick: (event) => {
+              event.stopPropagation();
+              openDevActionModal('delete', rec, event.currentTarget);
+            },
+          },
+          tr.devDeleteBtn
+        )
+      )
+    : null;
+
   const row = el(
     'li',
     {
@@ -1469,38 +2568,7 @@ function buildPlayerRow(rec, rarityMap, activeQuery) {
         isYou ? el('span', { className: 'lb-you-pill' }, tr.youBadge) : null,
         hasPlatinum ? el('span', { className: 'lb-plat-tag', title: tr.platinumStarTitle }, '★') : null
       ),
-      state.devUnlocked
-        ? el(
-            'div',
-            { className: 'lb-dev-row-actions', dataset: { testid: 'lb-dev-row-actions' } },
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'lb-btn lb-btn--sm',
-                dataset: { action: 'dev-rename', pid: rec.pidHash },
-                onClick: (e) => {
-                  e.stopPropagation();
-                  openDevModeration('rename', rec);
-                },
-              },
-              tr.devRenameBtn
-            ),
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'lb-btn lb-btn--sm lb-btn--danger',
-                dataset: { action: 'dev-delete', pid: rec.pidHash },
-                onClick: (e) => {
-                  e.stopPropagation();
-                  openDevModeration('delete', rec);
-                },
-              },
-              tr.devDeleteBtn
-            )
-          )
-        : null
+      devActionsNode
     ),
     el(
       'div',
@@ -1524,12 +2592,7 @@ function buildPlayerRow(rec, rarityMap, activeQuery) {
         el('span', { className: 'lb-progress-fill', style: { width: `${pct}%` } })
       )
     ),
-    buildBadgeStrip(rec, rarityMap, {
-      extraClass: 'lb-col-badges',
-      limit: 4,
-      iconSize: 22,
-      revealSecrets: isOwnCodeProfile(rec.pidHash),
-    }),
+    buildBadgeStrip(rec, rarityMap, { extraClass: 'lb-col-badges', limit: 4, iconSize: 20 }),
     el(
       'div',
       { className: 'lb-col-stats lb-domain-stats' },
@@ -1655,7 +2718,6 @@ function renderMain() {
   if (rawRecords.length === 0) {
     mountedShell = null;
     main.replaceChildren(buildEmptySection());
-    renderProfileCard();
     return;
   }
 
@@ -1677,16 +2739,13 @@ function renderMain() {
 
   main.replaceChildren(statsEl, podiumEl, toolbarShell.toolbarSection, listSlot);
   updatePopulatedShellResults();
-  renderProfileCard();
 }
 
+/* ==========================================================================
+   Player Detail Drawer & Personal Profile Drawer (Strict Secret Masking)
+   ========================================================================== */
+
 function findCurrentPlayerRecord(pidHash) {
-  if (state.drawerCustomRecord) {
-    const liveMatch = pidHash
-      ? (mountedShell?.rankedRecords || annotateGlobalRanks(getActiveRawRecords())).find((r) => r.pidHash === pidHash)
-      : null;
-    return liveMatch || state.drawerCustomRecord;
-  }
   if (!pidHash) return null;
   if (mountedShell?.rankedRecords) {
     return mountedShell.rankedRecords.find((r) => r.pidHash === pidHash) || null;
@@ -1695,18 +2754,31 @@ function findCurrentPlayerRecord(pidHash) {
   return ranked.find((r) => r.pidHash === pidHash) || null;
 }
 
-function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, revealSecrets = false) {
+function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, { isOwnProfile = false } = {}) {
   const tr = t();
   const pct = rarityInfo ? rarityInfo.pct : 0;
   const tier = rarityInfo ? rarityInfo.tier : 'common';
 
-  // Secret achievements are ALWAYS masked for other players, and masked when locked for the owner.
-  if (ach.secret && (!revealSecrets || !isUnlocked)) {
+  // Strict Secret Achievement Masking:
+  // - In Public Player Drawer (!isOwnProfile): ALL secrets (unlocked-by-other AND locked) stay strictly masked.
+  // - In Personal Profile Drawer (isOwnProfile): own LOCKED secrets stay masked; own UNLOCKED secrets are revealed.
+  if (ach.secret && (!isOwnProfile || !isUnlocked)) {
+    const isHiddenOtherUnlocked = !isOwnProfile && isUnlocked;
+    const cardClass = isHiddenOtherUnlocked
+      ? 'lb-ach-card lb-ach-card--secret-hidden'
+      : 'lb-ach-card lb-ach-card--secret-locked';
+    const condText = isOwnProfile ? tr.secretOwnLockedCond : tr.secretHiddenCond;
+
     return el(
       'li',
       {
-        className: 'lb-ach-card lb-ach-card--secret-locked',
-        dataset: { open: isUnlocked ? 'true' : 'false', secret: 'true', achId: ach.id },
+        className: cardClass,
+        dataset: {
+          open: isUnlocked ? 'true' : 'false',
+          secret: 'true',
+          masked: 'true',
+          achId: ach.id,
+        },
       },
       el(
         'span',
@@ -1722,8 +2794,15 @@ function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, revealSe
           el('span', { className: 'lb-ach-name' }, tr.secretMaskedTitle),
           el('span', { className: 'lb-ach-pts' }, '+35')
         ),
-        el('div', { className: 'lb-ach-cond' }, isUnlocked ? tr.secretHiddenCond : tr.secretMaskedCond),
-        el('div', { className: 'lb-ach-tags' }, el('span', { className: 'lb-rarity-tag' }, `${pct}%`))
+        el('div', { className: 'lb-ach-cond' }, condText),
+        el(
+          'div',
+          { className: 'lb-ach-tags' },
+          isHiddenOtherUnlocked
+            ? el('span', { className: 'lb-secret-state-pill' }, tr.secretUnlockedHiddenTag)
+            : null,
+          el('span', { className: 'lb-rarity-tag' }, `${pct}%`)
+        )
       )
     );
   }
@@ -1768,13 +2847,14 @@ function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, revealSe
       dataset: {
         open: isUnlocked ? 'true' : 'false',
         secret: ach.secret ? 'true' : 'false',
+        masked: 'false',
         achId: ach.id,
       },
     },
     el(
       'span',
       { className: 'lb-ach-icon-wrap' },
-      createAchievementSprite(ach, { className: 'lb-ach-icon', size: 40, alt: '' })
+      createAchievementSprite(ach, { className: 'lb-ach-icon', size: 36, alt: '' })
     ),
     el(
       'div',
@@ -1791,7 +2871,7 @@ function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, revealSe
   );
 }
 
-function buildDrawerGroupsNodes(rec, rarityMap, revealSecrets = false) {
+function buildDrawerGroupsNodes(rec, rarityMap, { isOwnProfile = false } = {}) {
   const unlockedSet = new Set(rec.a);
   const sections = [];
 
@@ -1821,7 +2901,9 @@ function buildDrawerGroupsNodes(rec, rarityMap, revealSecrets = false) {
           'ul',
           { className: 'lb-ach-grid' },
           ...visibleItems.map((ach) =>
-            buildDrawerAchievementCard(ach, unlockedSet.has(ach.id), rec.lv, rarityMap[ach.id], revealSecrets)
+            buildDrawerAchievementCard(ach, unlockedSet.has(ach.id), rec.lv, rarityMap[ach.id], {
+              isOwnProfile,
+            })
           )
         )
       )
@@ -1835,18 +2917,22 @@ function renderDrawer() {
   const root = document.getElementById('lb-drawer-root');
   if (!root) return;
 
-  const rec = findCurrentPlayerRecord(state.drawerPidHash);
+  const liveRec = findCurrentPlayerRecord(state.drawerPidHash);
+  const rec = state.drawerCustomRecord || liveRec;
   if (!rec) {
     root.replaceChildren();
-    document.body.style.overflow = '';
+    if (!state.activeModal) {
+      document.body.style.overflow = '';
+    }
     return;
   }
 
   const tr = t();
-  const rarityMap = mountedShell?.rarityMap || computeRarityMap(annotateGlobalRanks(getActiveRawRecords()));
-  const rank = typeof rec.globalRank === 'number' ? rec.globalRank : 0;
+  const rarityMap =
+    mountedShell?.rarityMap || computeRarityMap(annotateGlobalRanks(getActiveRawRecords()));
+  const rank = typeof rec.globalRank === 'number' ? rec.globalRank : null;
   const isYou = Boolean(state.myPidHash && rec.pidHash === state.myPidHash);
-  const revealSecrets = isOwnCodeProfile(rec.pidHash);
+  const isOwnProfile = Boolean(state.myProfile && rec.pidHash === state.myProfile.pidHash);
   const unlockedCount = rec.a.length;
   const lockedCount = TOTAL_ACHIEVEMENTS - unlockedCount;
   const pct = Math.round((unlockedCount / TOTAL_ACHIEVEMENTS) * 100);
@@ -1854,7 +2940,7 @@ function renderDrawer() {
   const secTotal = secretCount(rec.a);
   const breakdown = computeScoreBreakdown(rec.a, rec.lv);
 
-  const rankMod = rank >= 1 && rank <= 3 ? ` lb-rank-badge--${rank}` : '';
+  const rankMod = rank && rank >= 1 && rank <= 3 ? ` lb-rank-badge--${rank}` : '';
   const closeBtn = el(
     'button',
     {
@@ -1874,7 +2960,7 @@ function renderDrawer() {
     for (const [k, btn] of Object.entries(filterButtons)) {
       btn.setAttribute('aria-pressed', k === mode ? 'true' : 'false');
     }
-    groupsSlot.replaceChildren(...buildDrawerGroupsNodes(rec, rarityMap, revealSecrets));
+    groupsSlot.replaceChildren(...buildDrawerGroupsNodes(rec, rarityMap, { isOwnProfile }));
   };
 
   filterButtons.all = el(
@@ -1908,39 +2994,51 @@ function renderDrawer() {
     tr.drawerLocked(lockedCount)
   );
 
-  groupsSlot.replaceChildren(...buildDrawerGroupsNodes(rec, rarityMap, revealSecrets));
+  groupsSlot.replaceChildren(...buildDrawerGroupsNodes(rec, rarityMap, { isOwnProfile }));
 
   const devDrawerBar =
-    state.devUnlocked && rank > 0
+    state.devUnlocked && liveRec
       ? el(
           'div',
-          { className: 'lb-dev-drawer-actions', dataset: { testid: 'lb-dev-drawer-actions' } },
+          { className: 'lb-drawer-dev-bar', dataset: { testid: 'lb-drawer-dev-bar' } },
+          el('span', { className: 'lb-drawer-dev-label' }, tr.devDrawerLabel),
           el(
-            'button',
-            {
-              type: 'button',
-              className: 'lb-btn lb-btn--sm',
-              onClick: () => {
-                closeDrawer();
-                openDevModeration('rename', rec);
+            'div',
+            { className: 'lb-dev-drawer-actions' },
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'lb-btn lb-btn--sm',
+                dataset: { testid: 'lb-dev-drawer-rename' },
+                onClick: (e) => openDevActionModal('rename', liveRec, e.currentTarget),
               },
-            },
-            tr.devRenameBtn
-          ),
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'lb-btn lb-btn--sm lb-btn--danger',
-              onClick: () => {
-                closeDrawer();
-                openDevModeration('delete', rec);
+              tr.devRenameBtn
+            ),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'lb-btn lb-btn--sm lb-btn--danger',
+                dataset: { testid: 'lb-dev-drawer-delete' },
+                onClick: (e) => openDevActionModal('delete', liveRec, e.currentTarget),
               },
-            },
-            tr.devDeleteBtn
+              tr.devDeleteBtn
+            )
           )
         )
       : null;
+
+  const publicHintNode = !isOwnProfile
+    ? el(
+        'div',
+        {
+          className: 'lb-drawer-hint',
+          dataset: { testid: 'lb-drawer-secret-hint' },
+        },
+        tr.drawerPublicSecretHint
+      )
+    : null;
 
   const drawerEl = el(
     'aside',
@@ -1950,7 +3048,10 @@ function renderDrawer() {
       'aria-modal': 'true',
       'aria-labelledby': 'lb-drawer-title',
       tabindex: '-1',
-      dataset: { testid: 'lb-drawer' },
+      dataset: {
+        testid: 'lb-drawer',
+        mode: isOwnProfile ? 'personal' : 'public',
+      },
     },
     el(
       'header',
@@ -1958,9 +3059,19 @@ function renderDrawer() {
       el(
         'div',
         { className: 'lb-drawer-title-group' },
-        rank > 0 ? el('span', { className: `lb-rank-badge${rankMod} lb-drawer-rank` }, `#${rank}`) : null,
+        rank
+          ? el('span', { className: `lb-rank-badge${rankMod} lb-drawer-rank` }, `#${rank}`)
+          : el('span', { className: 'lb-profile-unranked lb-drawer-rank' }, tr.drawerUnrankedBadge),
         el('h2', { id: 'lb-drawer-title', className: 'lb-drawer-name', raw: true }, rec.u),
-        isYou ? el('span', { className: 'lb-you-pill' }, tr.youBadge) : null
+        isOwnProfile
+          ? el(
+              'span',
+              { className: 'lb-profile-mode-pill', dataset: { testid: 'lb-drawer-own-badge' } },
+              tr.ownProfileBadge
+            )
+          : isYou
+            ? el('span', { className: 'lb-you-pill' }, tr.youBadge)
+            : null
       ),
       closeBtn
     ),
@@ -1968,6 +3079,7 @@ function renderDrawer() {
       'div',
       { className: 'lb-drawer-body' },
       devDrawerBar,
+      publicHintNode,
       el(
         'div',
         { className: 'lb-drawer-kpis' },
@@ -2065,12 +3177,14 @@ function renderDrawer() {
 
   root.replaceChildren(backdrop);
   document.body.style.overflow = 'hidden';
-  closeBtn.focus();
+  if (!state.activeModal) {
+    closeBtn.focus();
+  }
 }
 
-function openDrawer(pidHash, triggerEl = null, customRecord = null) {
+function openDrawer(pidHash, triggerEl = null) {
   state.drawerPidHash = pidHash;
-  state.drawerCustomRecord = customRecord;
+  state.drawerCustomRecord = null;
   state.drawerFilter = 'all';
   state.drawerTriggerEl = triggerEl || document.activeElement;
   renderDrawer();
@@ -2081,7 +3195,9 @@ function closeDrawer() {
   if (root) {
     root.replaceChildren();
   }
-  document.body.style.overflow = '';
+  if (!state.activeModal) {
+    document.body.style.overflow = '';
+  }
   const returnTo = state.drawerTriggerEl;
   state.drawerPidHash = null;
   state.drawerCustomRecord = null;
@@ -2091,463 +3207,44 @@ function closeDrawer() {
   }
 }
 
-function loadSavedProfile() {
-  const raw = safeStorageGet(STORAGE_KEYS.profile);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.pidHash === 'string' && PID_HASH_RE.test(parsed.pidHash) && parsed.record) {
-      return parsed;
-    }
-  } catch {
-    // Ignore corrupted storage
-  }
-  return null;
-}
-
-function saveProfile(profile) {
-  if (!profile) {
-    try {
-      window.localStorage.removeItem(STORAGE_KEYS.profile);
-      window.localStorage.removeItem(STORAGE_KEYS.me);
-    } catch {
-      // ignore
-    }
-    return;
-  }
-  safeStorageSet(STORAGE_KEYS.profile, JSON.stringify(profile));
-  safeStorageSet(STORAGE_KEYS.me, profile.pidHash);
-}
-
-function renderProfileCard() {
-  const slot = document.getElementById('lb-profile-slot');
-  if (!slot) return;
-  const tr = t();
-
-  if (state.myProfile) {
-    const prof = state.myProfile;
-    const liveMatch = (mountedShell?.rankedRecords || annotateGlobalRanks(getActiveRawRecords())).find(
-      (r) => r.pidHash === prof.pidHash
-    );
-    const activeRec = liveMatch || prof.record;
-    const unlockedCount = activeRec.a.length;
-    const lvTotal = totalLevels(activeRec.a, activeRec.lv);
-    const ghWithCode = prof.code
-      ? `${GITHUB_SUBMIT_URL}&code=${encodeURIComponent(prof.code)}`
-      : GITHUB_SUBMIT_URL;
-
-    slot.replaceChildren(
-      el(
-        'section',
-        { className: 'lb-profile-card', dataset: { testid: 'lb-profile-card' } },
-        el(
-          'div',
-          { className: 'lb-profile-head' },
-          el(
-            'div',
-            null,
-            el('h2', { className: 'lb-export-title' }, tr.profileTitle),
-            el('p', { className: 'lb-export-subtitle' }, tr.profileSubtitle)
-          ),
-          el('span', { className: 'lb-export-badge' }, tr.profileBadge)
-        ),
-        el(
-          'div',
-          { className: 'lb-profile-summary' },
-          el(
-            'div',
-            { className: 'lb-profile-meta' },
-            liveMatch
-              ? el('span', { className: 'lb-rank-badge' }, `#${liveMatch.globalRank}`)
-              : el('span', { className: 'lb-you-pill' }, tr.profileNotRanked),
-            el('strong', { raw: true, dataset: { testid: 'lb-profile-name' } }, activeRec.u),
-            el('span', { className: 'lb-pill' }, `${formatInt(activeRec.s)} pts`),
-            el('span', { className: 'lb-pill' }, `${unlockedCount}/${TOTAL_ACHIEVEMENTS}`),
-            el('span', { className: 'lb-pill' }, `${lvTotal}/${TOTAL_LEVELS} lv`)
-          ),
-          el(
-            'div',
-            { className: 'lb-profile-actions' },
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'lb-btn lb-btn--primary lb-btn--sm',
-                dataset: { testid: 'lb-profile-open-ach' },
-                onClick: (e) => openDrawer(prof.pidHash, e.currentTarget, activeRec),
-              },
-              tr.profileOpenDrawer
-            ),
-            prof.code
-              ? el(
-                  'a',
-                  {
-                    className: 'lb-btn lb-btn--sm lb-btn--github',
-                    href: ghWithCode,
-                    target: '_blank',
-                    rel: 'noopener noreferrer',
-                  },
-                  tr.profileSubmitCodeGh
-                )
-              : null,
-            el(
-              'button',
-              {
-                type: 'button',
-                className: 'lb-btn lb-btn--sm lb-btn--ghost',
-                dataset: { testid: 'lb-profile-logout' },
-                onClick: () => {
-                  state.myProfile = null;
-                  state.myPidHash = '';
-                  state.profileError = '';
-                  saveProfile(null);
-                  renderProfileCard();
-                  renderMain();
-                },
-              },
-              tr.profileLogout
-            )
-          )
-        )
-      )
-    );
-    return;
-  }
-
-  const input = el('input', {
-    type: 'text',
-    className: 'lb-input',
-    raw: true,
-    placeholder: tr.profilePlaceholder,
-    'aria-label': tr.profileTitle,
-    dataset: { testid: 'lb-profile-code-input' },
-  });
-
-  const handleDecode = async () => {
-    state.profileError = '';
-    try {
-      const decoded = await decodePlayerExportCode(input.value);
-      state.myProfile = decoded;
-      state.myPidHash = decoded.pidHash;
-      saveProfile(decoded);
-      renderProfileCard();
-      renderMain();
-      openDrawer(decoded.pidHash, null, decoded.record);
-    } catch (err) {
-      state.profileError = err?.message || 'Invalid code';
-      renderProfileCard();
-    }
-  };
-
-  const form = el(
-    'form',
-    {
-      className: 'lb-profile-form',
-      onSubmit: (e) => {
-        e.preventDefault();
-        void handleDecode();
-      },
-    },
-    input,
-    el(
-      'button',
-      {
-        type: 'submit',
-        className: 'lb-btn lb-btn--primary lb-btn--sm',
-        dataset: { testid: 'lb-profile-submit' },
-      },
-      tr.profileSubmit
+function trapFocusInDialog(dialog, event) {
+  const focusables = Array.from(
+    dialog.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
     )
   );
-
-  slot.replaceChildren(
-    el(
-      'section',
-      { className: 'lb-profile-card', dataset: { testid: 'lb-profile-card' } },
-      el(
-        'div',
-        { className: 'lb-profile-head' },
-        el(
-          'div',
-          null,
-          el('h2', { className: 'lb-export-title' }, tr.profileTitle),
-          el('p', { className: 'lb-export-subtitle' }, tr.profileSubtitle)
-        ),
-        el('span', { className: 'lb-export-badge' }, tr.profileBadge)
-      ),
-      form,
-      state.profileError
-        ? el('div', { className: 'lb-field-error', role: 'alert', dataset: { testid: 'lb-profile-error' } }, state.profileError)
-        : null
-    )
-  );
-}
-
-function openDevModeration(op, rec) {
-  state.devPanelOpen = true;
-  state.devPendingAction = { op, pidHash: rec.pidHash, currentNick: rec.u };
-  state.devSignedUrl = '';
-  state.devError = '';
-  syncStaticChrome();
-  renderDevPanel();
-  const slot = document.getElementById('lb-dev-slot');
-  if (slot && typeof slot.scrollIntoView === 'function') {
-    slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-}
-
-async function handleDevUnlock(rawPassword) {
-  const tr = t();
-  const pw = String(rawPassword ?? '').trim();
-  state.devError = '';
-  if (pw.length < 6) {
-    state.devError = tr.devWrongPass;
-    renderDevPanel();
+  if (focusables.length === 0) {
+    event.preventDefault();
+    dialog.focus();
     return;
   }
-  try {
-    const resp = await fetch('./dev-meta.json', { cache: 'no-cache' });
-    if (resp.ok) {
-      const meta = await resp.json();
-      if (!meta || meta.enabled !== true) {
-        state.devError = tr.devNotConfigured;
-        renderDevPanel();
-        return;
-      }
-      const ok = await verifyDevPasswordHash(pw, meta);
-      if (!ok) {
-        state.devError = tr.devWrongPass;
-        renderDevPanel();
-        return;
-      }
-    }
-  } catch {
-    // Local preview without dev-meta.json: proceed; real check is enforced server-side in GitHub Actions.
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
   }
-
-  state.devUnlocked = true;
-  state.devPassword = pw;
-  state.devError = '';
-  syncStaticChrome();
-  renderDevPanel();
-  renderMain();
-}
-
-async function executeDevModeration(newNick = '') {
-  const action = state.devPendingAction;
-  if (!action || !state.devUnlocked || !state.devPassword) return;
-  state.devError = '';
-  try {
-    const token = await encodeAdminCommandToken(
-      { op: action.op, pidHash: action.pidHash, u: newNick },
-      state.devPassword
-    );
-    const issueUrl = `${GITHUB_SUBMIT_URL}&title=${encodeURIComponent(
-      `[Leaderboard Admin] ${action.op} ${action.pidHash}`
-    )}&code=${encodeURIComponent(token)}`;
-    state.devSignedUrl = issueUrl;
-    try {
-      await navigator.clipboard?.writeText(token);
-    } catch {
-      // Clipboard optional
-    }
-    renderDevPanel();
-    window.open(issueUrl, '_blank', 'noopener,noreferrer');
-  } catch (err) {
-    state.devError = err?.message || 'Failed to sign admin command';
-    renderDevPanel();
-  }
-}
-
-function renderDevPanel() {
-  const slot = document.getElementById('lb-dev-slot');
-  if (!slot) return;
-  if (!state.devPanelOpen) {
-    slot.replaceChildren();
-    setElementHidden(slot, true);
-    return;
-  }
-
-  const tr = t();
-  slot.hidden = false;
-  slot.style.display = 'block';
-
-  if (!state.devUnlocked) {
-    const pwInput = el('input', {
-      type: 'password',
-      className: 'lb-input',
-      autocomplete: 'current-password',
-      placeholder: tr.devPlaceholder,
-      'aria-label': tr.devPlaceholder,
-      dataset: { testid: 'lb-dev-password-input' },
-    });
-    const form = el(
-      'form',
-      {
-        className: 'lb-dev-form',
-        onSubmit: (e) => {
-          e.preventDefault();
-          void handleDevUnlock(pwInput.value);
-        },
-      },
-      pwInput,
-      el(
-        'button',
-        { type: 'submit', className: 'lb-btn lb-btn--primary lb-btn--sm', dataset: { testid: 'lb-dev-login-btn' } },
-        tr.devLogin
-      )
-    );
-    slot.replaceChildren(
-      el(
-        'section',
-        { className: 'lb-dev-panel', dataset: { testid: 'lb-dev-panel' } },
-        el(
-          'div',
-          { className: 'lb-dev-head' },
-          el('div', null, el('h2', { className: 'lb-export-title' }, tr.devTitle), el('p', { className: 'lb-export-subtitle' }, tr.devSubtitle))
-        ),
-        form,
-        state.devError ? el('div', { className: 'lb-field-error', role: 'alert', dataset: { testid: 'lb-dev-error' } }, state.devError) : null
-      )
-    );
-    return;
-  }
-
-  let pendingNode = null;
-  if (state.devPendingAction) {
-    const act = state.devPendingAction;
-    if (act.op === 'rename') {
-      const nickInput = el('input', {
-        type: 'text',
-        className: 'lb-input',
-        raw: true,
-        minlength: '2',
-        maxlength: '24',
-        value: act.currentNick,
-        placeholder: tr.devNewNickPlaceholder,
-        dataset: { testid: 'lb-dev-rename-input' },
-      });
-      pendingNode = el(
-        'form',
-        {
-          className: 'lb-dev-action-box',
-          dataset: { testid: 'lb-dev-action-box' },
-          onSubmit: (e) => {
-            e.preventDefault();
-            void executeDevModeration(nickInput.value);
-          },
-        },
-        el('strong', { raw: true }, tr.devRenamePrompt(act.currentNick)),
-        el(
-          'div',
-          { className: 'lb-dev-form' },
-          nickInput,
-          el('button', { type: 'submit', className: 'lb-btn lb-btn--primary lb-btn--sm', dataset: { testid: 'lb-dev-confirm' } }, tr.devConfirmRename),
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'lb-btn lb-btn--sm lb-btn--ghost',
-              onClick: () => {
-                state.devPendingAction = null;
-                state.devSignedUrl = '';
-                renderDevPanel();
-              },
-            },
-            tr.devCancel
-          )
-        )
-      );
-    } else {
-      pendingNode = el(
-        'div',
-        { className: 'lb-dev-action-box', dataset: { testid: 'lb-dev-action-box' } },
-        el('strong', { raw: true }, tr.devDeletePrompt(act.currentNick, act.pidHash)),
-        el(
-          'div',
-          { className: 'lb-dev-form' },
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'lb-btn lb-btn--sm lb-btn--danger',
-              dataset: { testid: 'lb-dev-confirm' },
-              onClick: () => void executeDevModeration(),
-            },
-            tr.devConfirmDelete
-          ),
-          el(
-            'button',
-            {
-              type: 'button',
-              className: 'lb-btn lb-btn--sm lb-btn--ghost',
-              onClick: () => {
-                state.devPendingAction = null;
-                state.devSignedUrl = '';
-                renderDevPanel();
-              },
-            },
-            tr.devCancel
-          )
-        )
-      );
-    }
-  }
-
-  slot.replaceChildren(
-    el(
-      'section',
-      { className: 'lb-dev-panel lb-dev-panel--active', dataset: { testid: 'lb-dev-panel' } },
-      el(
-        'div',
-        { className: 'lb-dev-head' },
-        el('div', null, el('h2', { className: 'lb-export-title' }, tr.devTitle), el('p', { className: 'lb-export-subtitle' }, tr.devActiveHint)),
-        el(
-          'button',
-          {
-            type: 'button',
-            className: 'lb-btn lb-btn--sm lb-btn--ghost',
-            dataset: { testid: 'lb-dev-logout' },
-            onClick: () => {
-              state.devUnlocked = false;
-              state.devPassword = '';
-              state.devPendingAction = null;
-              state.devSignedUrl = '';
-              state.devError = '';
-              state.devPanelOpen = false;
-              syncStaticChrome();
-              renderDevPanel();
-              renderMain();
-            },
-          },
-          tr.devLogout
-        )
-      ),
-      pendingNode,
-      state.devSignedUrl
-        ? el(
-            'div',
-            { className: 'lb-dev-action-box', role: 'status', dataset: { testid: 'lb-dev-signed-box' } },
-            el('span', null, tr.devSignedReady),
-            el(
-              'a',
-              {
-                className: 'lb-btn lb-btn--primary lb-btn--sm',
-                href: state.devSignedUrl,
-                target: '_blank',
-                rel: 'noopener noreferrer',
-              },
-              tr.devOpenIssueLink
-            )
-          )
-        : null,
-      state.devError ? el('div', { className: 'lb-field-error', role: 'alert' }, state.devError) : null
-    )
-  );
 }
 
 function handleGlobalKeyDown(event) {
-  if (!state.drawerPidHash) return;
+  if (state.activeModal) {
+    const modalEl = document.querySelector('.lb-modal');
+    if (!modalEl) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeModal();
+      return;
+    }
+    if (event.key === 'Tab') {
+      trapFocusInDialog(modalEl, event);
+    }
+    return;
+  }
+
+  if (!state.drawerPidHash && !state.drawerCustomRecord) return;
   const drawer = document.querySelector('.lb-drawer');
   if (!drawer) return;
 
@@ -2558,27 +3255,13 @@ function handleGlobalKeyDown(event) {
   }
 
   if (event.key === 'Tab') {
-    const focusables = Array.from(
-      drawer.querySelectorAll(
-        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )
-    );
-    if (focusables.length === 0) {
-      event.preventDefault();
-      drawer.focus();
-      return;
-    }
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    trapFocusInDialog(drawer, event);
   }
 }
+
+/* ==========================================================================
+   Data Fetching, Offline Cache & Initialization
+   ========================================================================== */
 
 function readCachedLiveSnapshot() {
   const raw = safeStorageGet(STORAGE_KEYS.cache);
@@ -2615,16 +3298,11 @@ async function loadLiveLeaderboard({ manual = false } = {}) {
   const controller = new AbortController();
   activeFetchController = controller;
 
-  if (manual && state.demoMode) {
-    state.demoMode = false;
-    syncUrlDemoParam(false);
-  }
-
   state.loading = true;
   state.error = null;
   syncStaticChrome();
   renderBanners();
-  if (state.liveRecords === null && !state.demoMode) {
+  if (state.liveRecords === null) {
     renderMain();
   }
 
@@ -2653,7 +3331,10 @@ async function loadLiveLeaderboard({ manual = false } = {}) {
     if (activeFetchController !== controller) return;
     state.loading = false;
 
-    if (state.liveRecords !== null) {
+    if (state.liveRecords !== null && manual) {
+      state.sourceMode = 'offline';
+      state.error = null;
+    } else if (state.liveRecords !== null) {
       state.sourceMode = 'offline';
       state.error = null;
     } else {
@@ -2677,6 +3358,7 @@ async function loadLiveLeaderboard({ manual = false } = {}) {
   syncStaticChrome();
   renderBanners();
   renderMain();
+  renderProfileCard();
 }
 
 async function resolveMyPidHash(params) {
@@ -2686,7 +3368,7 @@ async function resolveMyPidHash(params) {
     return meParam;
   }
 
-  // Optional local pid lookup (if a user pastes/passes ?pid=, hash client-side and scrub URL immediately).
+  // Optional local pid lookup (if a user passes ?pid=, hash client-side and scrub URL immediately).
   const rawPid = (params.get('pid') || '').trim();
   if (rawPid) {
     try {
@@ -2709,6 +3391,22 @@ async function resolveMyPidHash(params) {
   return '';
 }
 
+const onRefreshClick = () => {
+  void loadLiveLeaderboard({ manual: true });
+};
+
+const onThemeClick = () => {
+  applyTheme(state.theme === 'dark' ? 'light' : 'dark', true);
+};
+
+const onLangClick = () => {
+  applyLang(state.lang === 'ru' ? 'en' : 'ru', true);
+};
+
+const onDevToggleClick = (event) => {
+  openDevAuthModal(event.currentTarget);
+};
+
 async function initApp() {
   if (activeFetchController) {
     activeFetchController.abort();
@@ -2728,13 +3426,13 @@ async function initApp() {
   state.drawerCustomRecord = null;
   state.drawerFilter = 'all';
   state.drawerTriggerEl = null;
+  state.myProfile = restoreSavedProfile();
   state.profileError = '';
-  state.devPanelOpen = false;
+  state.profileDraft = '';
   state.devUnlocked = false;
   state.devPassword = '';
-  state.devError = '';
-  state.devPendingAction = null;
-  state.devSignedUrl = '';
+  state.activeModal = null;
+  state.modalTriggerEl = null;
   mountedShell = null;
 
   const params = new URLSearchParams(window.location.search);
@@ -2745,27 +3443,24 @@ async function initApp() {
   state.lang = resolveInitialLang(params);
   document.documentElement.setAttribute('lang', state.lang);
 
-  state.myProfile = loadSavedProfile();
-  state.myPidHash = state.myProfile?.pidHash || (await resolveMyPidHash(params));
+  state.myPidHash = (await resolveMyPidHash(params)) || state.myProfile?.pidHash || '';
 
-  // Wire header controls
-  document.getElementById('lb-hero-refresh')?.addEventListener('click', () => {
-    void loadLiveLeaderboard({ manual: true });
-  });
+  // Wire static header & footer controls idempotently
+  const refreshBtn = document.getElementById('lb-hero-refresh');
+  refreshBtn?.removeEventListener('click', onRefreshClick);
+  refreshBtn?.addEventListener('click', onRefreshClick);
 
-  document.getElementById('lb-theme-toggle')?.addEventListener('click', () => {
-    applyTheme(state.theme === 'dark' ? 'light' : 'dark', true);
-  });
+  const themeBtn = document.getElementById('lb-theme-toggle');
+  themeBtn?.removeEventListener('click', onThemeClick);
+  themeBtn?.addEventListener('click', onThemeClick);
 
-  document.getElementById('lb-lang-toggle')?.addEventListener('click', () => {
-    applyLang(state.lang === 'ru' ? 'en' : 'ru', true);
-  });
+  const langBtn = document.getElementById('lb-lang-toggle');
+  langBtn?.removeEventListener('click', onLangClick);
+  langBtn?.addEventListener('click', onLangClick);
 
-  document.getElementById('lb-dev-toggle')?.addEventListener('click', () => {
-    state.devPanelOpen = !state.devPanelOpen;
-    syncStaticChrome();
-    renderDevPanel();
-  });
+  const devBtn = document.getElementById('lb-dev-toggle');
+  devBtn?.removeEventListener('click', onDevToggleClick);
+  devBtn?.addEventListener('click', onDevToggleClick);
 
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: light)');
@@ -2784,8 +3479,9 @@ async function initApp() {
 
   syncStaticChrome();
   renderBanners();
-  renderDevPanel();
+  renderDevStatusStrip();
   renderProfileCard();
+  renderModal();
   renderMain();
   await loadLiveLeaderboard({ manual: false });
 }
