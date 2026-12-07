@@ -1478,6 +1478,9 @@ async function handleDevRenameConfirm(rawNick) {
     modal.issueUrl = buildPrefilledGithubSubmitUrl(token, '[Leaderboard Admin] Rename');
     modal.copied = await safeCopyToClipboard(token);
     renderModal();
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(modal.issueUrl, '_blank', 'noopener,noreferrer');
+    }
   } catch (err) {
     modal.error = err instanceof Error ? err.message : tr.devSignError;
     renderModal();
@@ -1499,6 +1502,9 @@ async function handleDevDeleteConfirm() {
     modal.issueUrl = buildPrefilledGithubSubmitUrl(token, '[Leaderboard Admin] Delete');
     modal.copied = await safeCopyToClipboard(token);
     renderModal();
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(modal.issueUrl, '_blank', 'noopener,noreferrer');
+    }
   } catch (err) {
     modal.error = err instanceof Error ? err.message : tr.devSignError;
     renderModal();
