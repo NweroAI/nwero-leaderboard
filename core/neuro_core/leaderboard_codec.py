@@ -409,11 +409,25 @@ _PID_HASH_RE = re.compile(r"^[0-9a-f]{16}$")
 _ADMIN_ALLOWED_OPS = frozenset({"rename", "delete"})
 
 
+_INVISIBLE_PASSWORD_CHARS_RE = re.compile("[\u200b-\u200d\u2060\ufeff]")
+
+
+def normalize_admin_password(password: str) -> str:
+    """Canonical developer password form (NFC, invisible chars removed, trimmed).
+
+    Must stay byte-for-byte identical to `normalizeDevPassword` in `leaderboard/leaderboard-shared.mjs`
+    and to the `dev-meta.json` builder in `.github/workflows/deploy-pages.yml`.
+    """
+    cleaned = unicodedata.normalize("NFC", str(password))
+    cleaned = _INVISIBLE_PASSWORD_CHARS_RE.sub("", cleaned)
+    return cleaned.strip()
+
+
 def is_admin_password_configured(password: str | None) -> bool:
     """Return True iff `password` is a usable non-placeholder developer password (>= 6 chars)."""
     if not isinstance(password, str):
         return False
-    cleaned = password.strip()
+    cleaned = normalize_admin_password(password)
     if len(cleaned) < 6:
         return False
     return cleaned.lower() not in PLACEHOLDER_SECRETS
@@ -421,7 +435,7 @@ def is_admin_password_configured(password: str | None) -> bool:
 
 def _compute_admin_hmac_hex32(b64_payload: str, admin_password: str) -> str:
     return hmac.new(
-        admin_password.strip().encode("utf-8"),
+        normalize_admin_password(admin_password).encode("utf-8"),
         b64_payload.encode("ascii"),
         hashlib.sha256,
     ).hexdigest()[:32]
