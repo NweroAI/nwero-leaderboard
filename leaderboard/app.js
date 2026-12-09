@@ -1,7 +1,7 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
-import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209e';
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209f';
 import {
   renderOnboarding,
   initDeepLinks,
@@ -9,14 +9,15 @@ import {
   parseProfileHash,
   revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261209e';
-import { renderNextGoals } from './features/next-goals.mjs?v=20261209e';
+} from './features/onboarding.mjs?v=20261209f';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261209f';
+import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261209f';
 import {
   buildShowcasePicker,
   buildShowcaseBadge,
   initialShowcase,
   withShowcaseLine,
-} from './features/showcase.mjs?v=20261209e';
+} from './features/showcase.mjs?v=20261209f';
 
 import {
   TOTAL_ACHIEVEMENTS,
@@ -44,12 +45,12 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209e';
+} from './leaderboard-shared.mjs?v=20261209f';
 import {
   bindAchievementDetail,
   resetAchievementDetail,
   requestAchievementPlate,
-} from './features/achievement-detail.mjs?v=20261209e';
+} from './features/achievement-detail.mjs?v=20261209f';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -1951,7 +1952,37 @@ function renderModal() {
         el(
           'div',
           { className: 'lb-no-mail-addr-row' },
-          el('code', { className: 'lb-no-mail-addr', raw: true }, 'achievementsnwero@gmail.com'),
+          (() => {
+            // The address itself copies on tap; the icon flips to ✓ (fixed-width slot, no layout shift).
+            const iconEl = el('span', { className: 'lb-no-mail-addr-icon', 'aria-hidden': 'true' }, modal.copied ? '✓' : '⧉');
+            let resetTimer = 0;
+            const addrBtn = el(
+              'button',
+              {
+                type: 'button',
+                className: `lb-no-mail-addr lb-no-mail-addr--copy${modal.copied ? ' is-copied' : ''}`,
+                title: tr.noMailCopyAddr,
+                'aria-label': `${tr.noMailCopyAddr}: achievementsnwero@gmail.com`,
+                dataset: { testid: 'lb-no-mail-addr' },
+                onClick: async () => {
+                  const ok = await safeCopyToClipboard('achievementsnwero@gmail.com');
+                  modal.copied = ok;
+                  copyStatusEl.textContent = ok ? tr.noMailCopiedAddr : '';
+                  iconEl.textContent = ok ? '✓' : '⧉';
+                  addrBtn.classList.toggle('is-copied', ok);
+                  clearTimeout(resetTimer);
+                  resetTimer = setTimeout(() => {
+                    if (!addrBtn.isConnected) return;
+                    addrBtn.classList.remove('is-copied');
+                    iconEl.textContent = '⧉';
+                  }, 2200);
+                },
+              },
+              el('span', { className: 'lb-no-mail-addr-text', raw: true }, 'achievementsnwero@gmail.com'),
+              iconEl
+            );
+            return addrBtn;
+          })(),
           copyStatusEl
         )
       )
@@ -2196,26 +2227,62 @@ function buildEmptySection() {
   );
 }
 
-function buildStatsGrid(stats) {
+function openRarestFromStats(rarest, records, trigger) {
+  const { ach, pct, count } = rarest;
+  const holders = records
+    .filter((r) => Array.isArray(r.a) && r.a.includes(ach.id))
+    .map((r) => ({ u: r.u, pidHash: r.pidHash }));
+  let points;
+  try {
+    points = achievementPoints(ach, 1);
+  } catch {
+    points = undefined;
+  }
+  openRarestReveal({
+    ach,
+    name: achTitle(ach),
+    condition:
+      Array.isArray(ach.levels) && ach.levels.length > 0
+        ? `${achCondition(ach)}: ${formatInt(ach.levels[0])}`
+        : achCondition(ach),
+    pct,
+    count,
+    points,
+    holders,
+    lang: state.lang,
+    trigger,
+    onOpenPlayer: (pidHash, el2) => openDrawer(pidHash, el2 || trigger, { push: true }),
+  });
+}
+
+function buildStatsGrid(stats, records = []) {
   const tr = t();
 
   let rarestBody;
+  let rarestClickable = false;
   if (stats.rarestUnlocked && !stats.rarestUnlocked.ach?.secret) {
     const { ach, pct, count } = stats.rarestUnlocked;
+    rarestClickable = true;
     rarestBody = el(
       'div',
-      { className: 'lb-stat-rarest' },
-      createAchievementSprite(ach, { className: 'lb-stat-rarest-icon', size: 40, alt: '' }),
+      null,
       el(
         'div',
-        { className: 'lb-stat-rarest-info' },
-        el('div', { className: 'lb-stat-rarest-name' }, achTitle(ach)),
-        el('div', { className: 'lb-stat-rarest-rate' }, tr.statRarestRate(pct, count))
-      )
+        { className: 'lb-stat-rarest' },
+        createAchievementSprite(ach, { className: 'lb-stat-rarest-icon', size: 40, alt: '' }),
+        el(
+          'div',
+          { className: 'lb-stat-rarest-info' },
+          el('div', { className: 'lb-stat-rarest-name' }, achTitle(ach)),
+          el('div', { className: 'lb-stat-rarest-rate' }, tr.statRarestRate(pct, count))
+        )
+      ),
+      rarestHint(state.lang)
     );
   } else {
     rarestBody = el('div', { className: 'lb-stat-sub' }, tr.statRarestNone);
   }
+  const openRarest = (event) => openRarestFromStats(stats.rarestUnlocked, records, event.currentTarget);
 
   return el(
     'section',
@@ -2233,7 +2300,22 @@ function buildStatsGrid(stats) {
     ),
     el(
       'article',
-      { className: 'lb-stat-card lb-stat-card--rarest' },
+      rarestClickable
+        ? {
+            className: 'lb-stat-card lb-stat-card--rarest is-clickable',
+            tabindex: '0',
+            role: 'button',
+            'aria-haspopup': 'dialog',
+            dataset: { testid: 'lb-stat-rarest' },
+            onClick: openRarest,
+            onKeydown: (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openRarest(event);
+              }
+            },
+          }
+        : { className: 'lb-stat-card lb-stat-card--rarest' },
       el('div', { className: 'lb-stat-label' }, tr.statRarestLabel),
       rarestBody
     ),
@@ -2988,7 +3070,7 @@ function renderMain() {
   const rarityMap = computeRarityMap(rankedRecords);
   const communityStats = computeCommunityStats(rankedRecords, rarityMap);
 
-  const statsEl = buildStatsGrid(communityStats);
+  const statsEl = buildStatsGrid(communityStats, rankedRecords);
   const podiumEl = buildPodiumSection(rankedRecords, rarityMap);
   const toolbarShell = createToolbarShell();
   const listSlot = el('div', { className: 'lb-list-slot', style: { minWidth: '0' } });

@@ -25,4 +25,11 @@
 .lb-sparkles i { position: absolute; width: 8px; height: 8px; background: var(--c); animation: lb-spark 1.3s cubic-bezier(.1,.7,.3,1) both; }
 @keyframes lb-spark { from { transform: translate(0,0) rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: translate(var(--dx), calc(var(--dy) + 160px)) rotate(540deg); opacity: 0; } }
 @media (max-width: 600px) { .lb-neuro-img { width: 72px; } .lb-neuro { max-width: 170px; } }
-@media (prefers-reduced-motion: reduce) { .lb-neuro, .lb-neuro--out { animation: none; } .lb-sparkles { display: none; } }
+/* Touch Konami pad: swipes starting on the hero title never scroll/navigate; the rest of the page is untouched. */
+.lb-konami-pad { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.lb-konami-flash { position: fixed; z-index: 9001; width: 0; height: 0; pointer-events: none; }
+.lb-konami-flash { font: 700 22px/1 var(--font, monospace); color: var(--text, #1a1a1a); text-shadow: 2px 2px 0 rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; overflow: visible; white-space: nowrap; animation: lb-konami-flash .7s ease-out both; }
+.lb-konami-flash--bad { color: #e5484d; animation-name: lb-konami-bad; }
+@keyframes lb-konami-flash { 0% { opacity: 0; transform: scale(.6); } 20% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: translateY(-10px) scale(1); } }
+@keyframes lb-konami-bad { 0%, 100% { transform: translateX(0); opacity: 1; } 15% { transform: translateX(-5px); } 35% { transform: translateX(5px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } 90% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lb-neuro, .lb-neuro--out { animation: none; } .lb-sparkles { display: none; } .lb-konami-flash { animation: none; } }

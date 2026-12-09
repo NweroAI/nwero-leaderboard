@@ -7,7 +7,7 @@ const STR = {
   ru: {
     konami: 'Код Konami! +30 жизней 🎮',
     konamiTouch: 'Код Konami для пальцев! +30 жизней 🎮',
-    idleHint: 'Psst… ↑↑↓↓←→←→ 👆👆',
+    idleHint: 'Psst… свайпни по заголовку ↑↑↓↓←→←→ и тапни 2 раза 👆👆',
     poke: 'Хватит тыкать! 👉👈',
     search: 'Кто-то звал меня? 👀',
     idle: 'Zzz... разбудишь, когда появятся новые ачивки...',
@@ -22,7 +22,7 @@ const STR = {
   en: {
     konami: 'Konami code! +30 lives 🎮',
     konamiTouch: 'Touch Konami code! +30 lives 🎮',
-    idleHint: 'Psst… ↑↑↓↓←→←→ 👆👆',
+    idleHint: 'Psst… swipe on the title ↑↑↓↓←→←→, then tap twice 👆👆',
     poke: 'Stop poking me! 👉👈',
     search: 'Did someone call me? 👀',
     idle: 'Zzz... wake me when new achievements drop...',
@@ -176,82 +176,170 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
     }
   });
 
-  // 1b. Touch Konami: swipes U U D D L R L R, then tap tap. Passive listeners, never blocks scrolling.
+  // 1b. Touch Konami on a dedicated pad (the hero title): swipes U U D D L R L R, then tap tap.
+  // Only gestures that START on the title count; the title gets touch-action:none so they don't scroll
+  // or trigger browser navigation, while the rest of the page keeps native scrolling.
   const TOUCH_SEQ = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right', 'tap', 'tap'];
-  const isTouchDevice = () => 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+  const ARROWS = { up: '↑', down: '↓', left: '←', right: '→', tap: '●' };
+  const PAD_SEL = '#lb-hero-title';
+  const EDGE = 24; // px: OS back/forward gesture zone
+  const isTouchDevice = () =>
+    'ontouchstart' in window ||
+    (navigator.maxTouchPoints || 0) > 0 ||
+    !!window.matchMedia?.('(pointer: coarse)').matches;
   let tpos = 0;
   let tResetTimer = 0;
   let tStart = null;
-  const scrollsX = (el) => {
-    for (let n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
-      if (n.scrollWidth > n.clientWidth + 1) {
-        const ox = getComputedStyle(n).overflowX;
-        if (ox === 'auto' || ox === 'scroll') return true;
-      }
-    }
-    return false;
-  };
-  const ignoredTarget = (el) =>
-    !!el?.closest?.('input, textarea, select, [contenteditable]') || scrollsX(el);
-  function touchStep(step) {
+  let lastMoveAt = 0; // time of the last pointer gesture that moved (to keep swipes out of "poke")
+  let flashNode = null;
+  let flashTimer = 0;
+
+  function flash(step, x, y, bad) {
+    clearTimeout(flashTimer);
+    flashNode?.remove();
+    const el = document.createElement('div');
+    el.className = 'lb-konami-flash' + (bad ? ' lb-konami-flash--bad' : '');
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = ARROWS[step] || '●';
+    const w = window.innerWidth;
+    el.style.left = `${Math.max(16, Math.min(w - 16, x))}px`;
+    el.style.top = `${Math.max(16, y - 34)}px`;
+    document.body.appendChild(el);
+    flashNode = el;
+    flashTimer = setTimeout(() => {
+      el.remove();
+      if (flashNode === el) flashNode = null;
+    }, 700);
+  }
+
+  function touchStep(step, x, y) {
     clearTimeout(tResetTimer);
+    const had = tpos;
     tpos = step === TOUCH_SEQ[tpos] ? tpos + 1 : step === TOUCH_SEQ[0] ? 1 : 0;
     if (tpos === TOUCH_SEQ.length) {
       tpos = 0;
+      flash(step, x, y, false);
       show({ gif: 'mood-fired', text: S().konamiTouch, id: 'konami', side: 'right', ms: 5000 });
       burst();
-    } else if (tpos > 0) {
-      tResetTimer = setTimeout(() => (tpos = 0), 4000);
+      return;
+    }
+    if (tpos > 0) {
+      flash(step, x, y, false);
+      tResetTimer = setTimeout(() => (tpos = 0), 5000);
+    } else if (had > 0) {
+      flash(step, x, y, true); // wrong step: little shake
     }
   }
-  document.addEventListener(
-    'touchstart',
-    (e) => {
-      if (e.touches.length !== 1) {
-        tStart = null;
-        tpos = 0; // multi-touch: abandon gesture and sequence
-        return;
-      }
-      const t = e.touches[0];
-      tStart = { id: t.identifier, x: t.clientX, y: t.clientY, time: Date.now(), skip: ignoredTarget(e.target) };
-    },
-    { passive: true },
-  );
-  document.addEventListener(
-    'touchend',
-    (e) => {
-      const s = tStart;
-      tStart = null;
-      if (!s || s.skip || e.touches.length !== 0) return;
-      const t = [...e.changedTouches].find((x) => x.identifier === s.id);
-      if (!t) return;
-      const dx = t.clientX - s.x;
-      const dy = t.clientY - s.y;
-      const dt = Date.now() - s.time;
-      const ax = Math.abs(dx);
-      const ay = Math.abs(dy);
-      let step = '';
-      if (Math.max(ax, ay) < 10 && dt <= 300) step = 'tap';
-      else if (Math.max(ax, ay) >= 40 && dt <= 600) {
-        step = ay >= ax ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right';
-      }
-      if (step) touchStep(step);
-      else tpos = 0; // ambiguous gesture counts as a wrong step
-    },
-    { passive: true },
-  );
-  document.addEventListener(
-    'touchcancel',
-    () => {
-      tStart = null;
-    },
-    { passive: true },
-  );
 
-  // 2. Hero title x7 clicks within 3 s
+  function classify(s, x, y, t) {
+    const dx = x - s.x;
+    const dy = y - s.y;
+    const dt = t - s.time;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (Math.max(ax, ay) < 10 && dt <= 300) return 'tap';
+    if (Math.max(ax, ay) >= 24 && dt <= 700) {
+      return ay >= ax ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right';
+    }
+    return '';
+  }
+
+  function padStart(id, x, y, target) {
+    const onPad = !!target?.closest?.(PAD_SEL);
+    if (!onPad) return void (tStart = null);
+    if (x < EDGE || x > window.innerWidth - EDGE) return void (tStart = null);
+    tStart = { id, x, y, time: Date.now(), moved: false };
+  }
+  function padEnd(id, x, y) {
+    const s = tStart;
+    tStart = null;
+    if (!s || s.id !== id) return;
+    const step = classify(s, x, y, Date.now());
+    if (Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) >= 10) lastMoveAt = Date.now();
+    if (step) touchStep(step, x, y);
+    else if (tpos > 0) {
+      tpos = 0; // ambiguous gesture counts as a wrong step
+      clearTimeout(tResetTimer);
+      flash('tap', x, y, true);
+    }
+  }
+  function padAbort() {
+    tStart = null;
+  }
+
+  function initPad() {
+    if (!isTouchDevice()) return;
+    document.querySelector(PAD_SEL)?.classList.add('lb-konami-pad');
+    if (window.PointerEvent) {
+      const activeTouches = new Set();
+      document.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.pointerType !== 'touch') return;
+          activeTouches.add(e.pointerId);
+          if (activeTouches.size > 1) {
+            tStart = null;
+            tpos = 0; // multi-touch: abandon gesture and sequence
+            return;
+          }
+          padStart(e.pointerId, e.clientX, e.clientY, e.target);
+        },
+        { passive: true },
+      );
+      document.addEventListener(
+        'pointerup',
+        (e) => {
+          if (e.pointerType !== 'touch') return;
+          activeTouches.delete(e.pointerId);
+          padEnd(e.pointerId, e.clientX, e.clientY);
+        },
+        { passive: true },
+      );
+      document.addEventListener(
+        'pointercancel',
+        (e) => {
+          if (e.pointerType !== 'touch') return;
+          activeTouches.delete(e.pointerId);
+          padAbort();
+        },
+        { passive: true },
+      );
+    } else {
+      document.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches.length !== 1) {
+            tStart = null;
+            tpos = 0;
+            return;
+          }
+          const t = e.touches[0];
+          padStart(t.identifier, t.clientX, t.clientY, e.target);
+        },
+        { passive: true },
+      );
+      document.addEventListener(
+        'touchend',
+        (e) => {
+          if (e.touches.length !== 0) return padAbort();
+          const t = e.changedTouches[0];
+          if (t) padEnd(t.identifier, t.clientX, t.clientY);
+        },
+        { passive: true },
+      );
+      document.addEventListener('touchcancel', padAbort, { passive: true });
+    }
+  }
+  initPad();
+  if (isTouchDevice() && document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => document.querySelector(PAD_SEL)?.classList.add('lb-konami-pad'), { once: true });
+  }
+
+  // 2. Hero title x7 clicks within 3 s (a swipe that started on the title is not a click)
   let clicks = [];
   document.addEventListener('click', (e) => {
     if (!e.target.closest?.('#lb-hero-title')) return;
+    if (Date.now() - lastMoveAt < 400) return;
     const now = Date.now();
     clicks = clicks.filter((t) => now - t < 3000);
     clicks.push(now);

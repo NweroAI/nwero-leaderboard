@@ -2840,6 +2840,63 @@ mark.lb-match {
   margin-right: 0;
 }
 
+/* Copy-on-tap address button (fixed icon slot, status line keeps its own space). */
+.lb-no-mail-addr--copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.lb-no-mail-addr-text {
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+
+.lb-no-mail-addr-icon {
+  flex: none;
+  width: 1.2em;
+  text-align: center;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.lb-no-mail-addr--copy.is-copied {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.lb-no-mail-addr--copy.is-copied .lb-no-mail-addr-icon {
+  color: var(--ok);
+}
+
+.lb-no-mail-addr--copy:focus-visible {
+  outline: 2px solid var(--accent-3);
+  outline-offset: 2px;
+}
+
+.lb-no-mail-addr--copy:active {
+  background: var(--surface-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lb-no-mail-addr--copy:hover {
+    border-color: var(--frame);
+  }
+}
+
+.lb-no-mail-addr-row .lb-copy-status {
+  flex-basis: 100%;
+  min-height: 1.4em;
+}
+
 .lb-no-mail-addr {
   display: inline-block;
   padding: 5px 12px;
