@@ -1604,25 +1604,16 @@ export async function decodePlayerExportCode(rawInput) {
   };
 }
 
-/**
- * Canonical developer password form shared by the browser, the Pages build (`dev-meta.json`)
- * and `leaderboard_codec.py`: Unicode NFC, invisible characters (BOM, zero-width) removed,
- * surrounding whitespace trimmed. Prevents "correct password rejected" when the secret or the
- * typed value was pasted with hidden characters or a different Unicode composition.
- */
-export function normalizeDevPassword(password) {
-  let s = String(password ?? '');
-  if (typeof s.normalize === 'function') s = s.normalize('NFC');
-  return s.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
+/** Strip only ASCII whitespace from both ends (must match Python `_normalize_admin_password`). */
+export function normalizeAdminPassword(password) {
+  return String(password ?? '').replace(/^[ \t\n\r\v\f]+|[ \t\n\r\v\f]+$/g, '');
 }
 
 /**
  * Verify entered developer password against PBKDF2-HMAC-SHA256 metadata in `./dev-meta.json`.
  */
 export async function verifyDevPasswordHash(password, devMeta) {
-  if (typeof password !== 'string') return false;
-  const pw = normalizeDevPassword(password);
-  if (pw.length < 6) return false;
+  if (typeof password !== 'string' || normalizeAdminPassword(password).length < 16) return false;
   if (!devMeta || devMeta.enabled !== true) return false;
   const saltBytes = hexToBytes(devMeta.salt);
   const expectedHex = String(devMeta.hash || '').trim().toLowerCase();
@@ -1632,7 +1623,7 @@ export async function verifyDevPasswordHash(password, devMeta) {
 
   const keyMaterial = await globalThis.crypto.subtle.importKey(
     'raw',
-    new TextEncoder().encode(pw),
+    new TextEncoder().encode(normalizeAdminPassword(password)),
     { name: 'PBKDF2' },
     false,
     ['deriveBits'],
@@ -1660,22 +1651,33 @@ function generateAdminNonce() {
   return bytesToBase64Url(bytes);
 }
 
+// Admin token v2 constants; must match core/neuro_core/leaderboard_codec.py.
+const ADMIN_SCHEMA_VERSION = 2;
+const ADMIN_PBKDF2_ITERATIONS = 600000;
+const ADMIN_SALT_PREFIX = 'neuro-leaderboard-admin-v2:';
+const ADMIN_MIN_PASSWORD_LENGTH = 16;
+
 /**
- * Sign a single-use developer moderation command `ADM_<b64url>.<hmac32>` via WebCrypto HMAC-SHA256.
- * Matches `core/neuro_core/leaderboard_codec.py:verify_admin_command` byte-for-byte.
+ * Sign a single-use developer moderation command `ADM_<b64url>.<hmac32>`.
+ * Key = PBKDF2-HMAC-SHA256(password, salt = prefix + id, 600000 iterations); the signature is the
+ * first 16 bytes of HMAC-SHA256(key, b64payload). Produces the same bytes as the Python
+ * `core/neuro_core/leaderboard_codec.py` signer, so `verify_admin_command` accepts the token.
+ * `options.nonce` overrides the random id and exists for deterministic tests only.
  */
-export async function encodeAdminCommandToken({ op, pidHash, u = '' }, adminPassword) {
-  const pw = normalizeDevPassword(adminPassword);
-  if (pw.length < 6) throw new Error('Developer password must be at least 6 characters');
+export async function encodeAdminCommandToken({ op, pidHash, u = '' }, adminPassword, { nonce } = {}) {
+  const pw = normalizeAdminPassword(String(adminPassword ?? ''));
+  if (pw.length < ADMIN_MIN_PASSWORD_LENGTH) {
+    throw new Error(`Developer password must be at least ${ADMIN_MIN_PASSWORD_LENGTH} characters`);
+  }
   if (op !== 'rename' && op !== 'delete') throw new Error('Invalid admin operation');
   const cleanHash = String(pidHash ?? '').trim().toLowerCase();
   if (!/^[0-9a-f]{16}$/.test(cleanHash)) throw new Error('Invalid pidHash');
 
   const payload = {
-    id: generateAdminNonce(),
+    id: nonce ?? generateAdminNonce(),
     op,
     pidHash: cleanHash,
-    v: 1,
+    v: ADMIN_SCHEMA_VERSION,
   };
   if (op === 'rename') {
     const cleanNick = String(u ?? '').trim().replace(/\s+/g, ' ');
@@ -1693,20 +1695,33 @@ export async function encodeAdminCommandToken({ op, pidHash, u = '' }, adminPass
   const rawBytes = new TextEncoder().encode(JSON.stringify(sortedObj));
   const b64 = bytesToBase64Url(rawBytes);
 
-  if (!globalThis.crypto?.subtle?.importKey || !globalThis.crypto?.subtle?.sign) {
-    throw new Error('WebCrypto HMAC is unavailable in this browser context');
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle?.importKey || !subtle?.sign || !subtle?.deriveBits) {
+    throw new Error('WebCrypto PBKDF2/HMAC is unavailable in this browser context');
   }
-  const hmacKey = await globalThis.crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(pw),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
+  const enc = new TextEncoder();
+  const pwKey = await subtle.importKey('raw', enc.encode(pw), { name: 'PBKDF2' }, false, ['deriveBits']);
+  const keyBits = await subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: enc.encode(ADMIN_SALT_PREFIX + payload.id),
+      iterations: ADMIN_PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    pwKey,
+    256,
   );
-  const sigBuf = await globalThis.crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(b64));
+  const hmacKey = await subtle.importKey('raw', keyBits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sigBuf = await subtle.sign('HMAC', hmacKey, enc.encode(b64));
   const sigHex32 = bytesToHex(new Uint8Array(sigBuf, 0, 16));
   return `ADM_${b64}.${sigHex32}`;
 }
+
+/** Back-compat name used by app.js. */
+export const normalizeDevPassword = (password) => normalizeAdminPassword(password);
+
+/** Minimum developer password length (shared with the Pages build and leaderboard_codec.py). */
+export const DEV_PASSWORD_MIN_LENGTH = 16;
 
 /**
  * Validate and normalize raw JSON payload from `./leaderboard.json`.

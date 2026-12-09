@@ -435,38 +435,47 @@ def sort_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 ADMIN_TOKEN_PREFIX = "ADM_"
+# Admin token constants: identical in leaderboard-shared.mjs; deliberately NOT part of the payload.
+ADMIN_SCHEMA_VERSION = 2
+ADMIN_PBKDF2_ITERATIONS = 600000
+ADMIN_SALT_PREFIX = "neuro-leaderboard-admin-v2:"
+ADMIN_PASSWORD_MIN_CHARS = 16
 _ADMIN_SIG_RE = re.compile(r"^[0-9a-f]{32}$")
 _PID_HASH_RE = re.compile(r"^[0-9a-f]{16}$")
 _ADMIN_ALLOWED_OPS = frozenset({"rename", "delete"})
 
 
-_INVISIBLE_PASSWORD_CHARS_RE = re.compile("[\u200b-\u200d\u2060\ufeff]")
+_ASCII_WS = " \t\n\r\x0b\x0c"
 
 
-def normalize_admin_password(password: str) -> str:
-    """Canonical developer password form (NFC, invisible chars removed, trimmed).
-
-    Must stay byte-for-byte identical to `normalizeDevPassword` in `leaderboard/leaderboard-shared.mjs`
-    and to the `dev-meta.json` builder in `.github/workflows/deploy-pages.yml`.
-    """
-    cleaned = unicodedata.normalize("NFC", str(password))
-    cleaned = _INVISIBLE_PASSWORD_CHARS_RE.sub("", cleaned)
-    return cleaned.strip()
+def _normalize_admin_password(password: str) -> str:
+    """Strip only ASCII whitespace from both ends (must match the JS implementation exactly)."""
+    return password.strip(_ASCII_WS)
 
 
 def is_admin_password_configured(password: str | None) -> bool:
-    """Return True iff `password` is a usable non-placeholder developer password (>= 6 chars)."""
+    """Return True iff `password` is a usable non-placeholder developer password (>= 16 chars)."""
     if not isinstance(password, str):
         return False
-    cleaned = normalize_admin_password(password)
-    if len(cleaned) < 6:
+    cleaned = _normalize_admin_password(password)
+    if len(cleaned) < ADMIN_PASSWORD_MIN_CHARS:
         return False
     return cleaned.lower() not in PLACEHOLDER_SECRETS
 
 
-def _compute_admin_hmac_hex32(b64_payload: str, admin_password: str) -> str:
+def _derive_admin_key(admin_password: str, nonce: str) -> bytes:
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        _normalize_admin_password(admin_password).encode("utf-8"),
+        (ADMIN_SALT_PREFIX + nonce).encode("utf-8"),
+        ADMIN_PBKDF2_ITERATIONS,
+        32,
+    )
+
+
+def _compute_admin_hmac_hex32(b64_payload: str, admin_password: str, nonce: str) -> str:
     return hmac.new(
-        normalize_admin_password(admin_password).encode("utf-8"),
+        _derive_admin_key(admin_password, nonce),
         b64_payload.encode("ascii"),
         hashlib.sha256,
     ).hexdigest()[:32]
@@ -478,7 +487,7 @@ def validate_admin_payload(data: Any) -> dict[str, Any]:
         raise LeaderboardValidationError("Admin payload must be a JSON object")
 
     v = _require_strict_int(data.get("v"), "v")
-    if v != SCHEMA_VERSION:
+    if v != ADMIN_SCHEMA_VERSION:
         raise LeaderboardValidationError(f"Unsupported admin schema version: {v}")
 
     op = data.get("op")
@@ -499,7 +508,7 @@ def validate_admin_payload(data: Any) -> dict[str, Any]:
         raise LeaderboardValidationError(f"Unexpected admin payload fields: {sorted(extra_keys)}")
 
     normalized: dict[str, Any] = {
-        "v": SCHEMA_VERSION,
+        "v": ADMIN_SCHEMA_VERSION,
         "op": op,
         "id": nonce,
         "pidHash": pid_hash,
@@ -519,7 +528,7 @@ def encode_admin_command(payload: dict[str, Any], admin_password: str) -> str:
     normalized = validate_admin_payload(payload)
     raw_bytes = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
     b64 = base64.urlsafe_b64encode(raw_bytes).rstrip(b"=").decode("ascii")
-    sig = _compute_admin_hmac_hex32(b64, admin_password)
+    sig = _compute_admin_hmac_hex32(b64, admin_password, normalized["id"])
     return f"{ADMIN_TOKEN_PREFIX}{b64}.{sig}"
 
 
@@ -541,17 +550,24 @@ def verify_admin_command(code: str, admin_password: str) -> dict[str, Any]:
     if not _ADMIN_SIG_RE.fullmatch(sig):
         raise LeaderboardSignatureError("Invalid admin signature format")
 
-    expected_sig = _compute_admin_hmac_hex32(b64, admin_password)
-    if not hmac.compare_digest(sig, expected_sig):
-        raise LeaderboardSignatureError("Admin signature verification failed")
-
     if len(b64) % 4 == 1:
         raise LeaderboardValidationError("Invalid admin Base64URL payload length")
     padded = b64 + "=" * (-len(b64) % 4)
     try:
         decoded_bytes = base64.urlsafe_b64decode(padded.encode("ascii"))
+        if not decoded_bytes.startswith(b"{"):
+            raise ValueError("admin payload is not a JSON object")
         parsed = json.loads(decoded_bytes.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as exc:
+    except (ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise LeaderboardValidationError("Malformed admin Base64URL or UTF-8 JSON payload") from exc
+
+    # The PBKDF2 salt depends on the payload nonce, so read it (shape-checked only) before verifying.
+    nonce = parsed.get("id") if isinstance(parsed, dict) else None
+    if not isinstance(nonce, str) or not NONCE_RE.fullmatch(nonce):
+        raise LeaderboardValidationError("Field 'id' must be a 12-64 char URL-safe nonce")
+
+    expected_sig = _compute_admin_hmac_hex32(b64, admin_password, nonce)
+    if not hmac.compare_digest(sig, expected_sig):
+        raise LeaderboardSignatureError("Admin signature verification failed")
 
     return validate_admin_payload(parsed)
