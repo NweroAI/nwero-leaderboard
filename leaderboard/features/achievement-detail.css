@@ -1,0 +1,301 @@
+/* Expandable achievement plate (profile drawer). Animation inspired by the app's achievement toast:
+   pop-in, glow pulse around the icon, one shine sweep. */
+
+.lb-ach-card--expandable {
+  position: relative;
+}
+
+.lb-ach-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.lb-ach-hit:hover {
+  background: var(--hover);
+}
+
+.lb-ach-hit:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: -2px;
+}
+
+.lb-ach-card.is-expanded {
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+
+.lb-ach-grid--plate {
+  grid-auto-flow: row dense;
+}
+
+.lb-ach-plate {
+  grid-column: 1 / -1;
+  list-style: none;
+  min-width: 0;
+  --plate-color: var(--accent-4);
+  transform-origin: top center;
+  animation: lbAchPlatePop 380ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+.lb-ach-plate--rare { --plate-color: var(--accent-2); }
+.lb-ach-plate--ultra { --plate-color: var(--warning); }
+.lb-ach-plate--secret { --plate-color: var(--accent-1); }
+.lb-ach-plate--platinum { --plate-color: var(--warning); }
+.lb-ach-plate.is-locked { --plate-color: var(--border-strong); }
+
+.lb-ach-plate.is-instant,
+.lb-ach-plate.is-instant * {
+  animation: none !important;
+}
+
+.lb-ach-plate-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 72px 14px 14px;
+  min-height: 112px;
+  border: 2px solid var(--plate-color);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.lb-ach-plate-hero {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  background: var(--code-bg);
+  border: 2px solid var(--border-strong);
+  overflow: hidden;
+  animation: lbAchPlateGlow 1.6s ease-out 1;
+}
+
+.lb-ach-plate.is-unlocked .lb-ach-plate-hero {
+  border-color: var(--plate-color);
+}
+
+.lb-ach-plate-icon {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+.lb-ach-plate.is-locked .lb-ach-plate-icon {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.lb-ach-plate-glyph {
+  font-size: 52px;
+  line-height: 1;
+}
+
+.lb-ach-plate-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: lbAchPlateShine 900ms ease-out 260ms 1 both;
+}
+
+.lb-ach-plate.is-locked .lb-ach-plate-shine {
+  display: none;
+}
+
+.lb-ach-plate-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lb-ach-plate-name {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.lb-ach-plate-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lb-ach-plate-state,
+.lb-ach-plate-rarity {
+  padding: 1px 6px;
+  font-size: 11px;
+  border: 2px solid var(--border-strong);
+  color: var(--text-3, var(--muted));
+}
+
+.lb-ach-plate-state.is-on {
+  color: var(--bg);
+  background: var(--accent-4);
+  border-color: var(--accent-4);
+}
+
+.lb-ach-plate-rarity--rare {
+  color: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+.lb-ach-plate-rarity--legendary {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.lb-ach-plate-cond {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.lb-ach-plate-quote {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--plate-color);
+  font-size: 12px;
+  font-style: italic;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.lb-ach-plate-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.lb-ach-plate-stat b {
+  color: var(--warning);
+}
+
+.lb-ach-plate-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.lb-ach-plate-levels-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lb-ach-plate-level-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lb-ach-plate-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid var(--border-strong);
+  color: var(--muted);
+}
+
+.lb-ach-plate-level i {
+  font-style: normal;
+  opacity: 0.7;
+}
+
+.lb-ach-plate-level.is-done {
+  color: var(--text);
+  border-color: var(--accent-4);
+}
+
+.lb-ach-plate-level.is-current {
+  color: var(--bg);
+  background: var(--warning);
+  border-color: var(--warning);
+  font-weight: 700;
+}
+
+.lb-ach-plate-neuro {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  pointer-events: none;
+  animation: lbAchPlateNeuro 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) 200ms both;
+}
+
+@keyframes lbAchPlatePop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lbAchPlateShine {
+  from { transform: translateX(-130%); }
+  to { transform: translateX(130%); }
+}
+
+@keyframes lbAchPlateGlow {
+  0% { box-shadow: 0 0 0 0 transparent; }
+  35% { box-shadow: 0 0 22px 4px var(--plate-color); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@keyframes lbAchPlateNeuro {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+}
+
+@media (max-width: 480px) {
+  .lb-ach-plate-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 12px 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-ach-plate,
+  .lb-ach-plate *,
+  .lb-ach-plate-hero {
+    animation: none !important;
+  }
+  .lb-ach-plate-shine {
+    display: none;
+  }
+}

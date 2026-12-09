@@ -359,6 +359,10 @@ def handle_mail(
 
     code = choose_code(candidates, codec, secret, admin_password)
     body = code if code else text[:MAX_BODY_CHARS]
+    if code:
+        showcase = ps.parse_showcase_request(text)
+        if showcase:
+            body = f"{code}\nshowcase: {showcase}"
     collector = EmailReplyCollector()
     result = ps.process_submission(
         issue_number=int(mail.uid),

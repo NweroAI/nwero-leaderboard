@@ -1741,7 +1741,11 @@ export function normalizeLeaderboardRecords(raw) {
     }
     const computedS = computeScore(validIds, lv);
     const s = Number.isFinite(Number(entry.s)) ? Math.trunc(Number(entry.s)) : computedS;
+    // Showcase achievement: keep only if it is a non-secret achievement the player has unlocked.
+    const sc =
+      typeof entry.sc === 'string' && seen.has(entry.sc) && !CATALOG_BY_ID[entry.sc].secret ? entry.sc : undefined;
     return {
+      ...(sc ? { sc } : {}),
       pidHash,
       u,
       s,

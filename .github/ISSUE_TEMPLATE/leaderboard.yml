@@ -23,3 +23,12 @@ body:
       placeholder: "eyJ...0123456789abcdef"
     validations:
       required: true
+
+  - type: input
+    id: showcase
+    attributes:
+      label: "Showcase Achievement / Отображаемая ачивка (optional)"
+      description: "Необязательно: id открытой несекретной ачивки (например `a12`), которая будет показана рядом с ником / Optional: id of an unlocked non-secret achievement (e.g. `a12`) shown next to your nickname"
+      placeholder: "a12"
+    validations:
+      required: false
