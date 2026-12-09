@@ -13,11 +13,12 @@
     />
     <title>Neuro Leaderboard — Глобальный рейтинг достижений</title>
     <link rel="icon" type="image/webp" href="./assets/icons/px-emoji-trophy.webp" />
-    <link rel="stylesheet" href="./styles.css?v=20261209b" />
-    <link rel="stylesheet" href="./features/onboarding.css?v=20261209b" />
-    <link rel="stylesheet" href="./features/showcase.css?v=20261209b" />
-    <link rel="stylesheet" href="./features/achievement-detail.css?v=20261209b" />
-    <link rel="stylesheet" href="./features/easter-eggs.css?v=20261209b" />
+    <link rel="stylesheet" href="./styles.css?v=20261209d" />
+    <link rel="stylesheet" href="./features/onboarding.css?v=20261209d" />
+    <link rel="stylesheet" href="./features/showcase.css?v=20261209d" />
+    <link rel="stylesheet" href="./features/achievement-detail.css?v=20261209d" />
+    <link rel="stylesheet" href="./features/easter-eggs.css?v=20261209d" />
+    <link rel="stylesheet" href="./features/podium.css?v=20261209d" />
   </head>
   <body class="lb-page">
     <div class="lb-root">
@@ -88,7 +89,7 @@
                 class="lb-btn lb-btn--ghost"
                 href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Neuro"
               >
-                Почтовый клиент
+                Отправить по почте
               </a>
             </div>
           </div>
@@ -138,27 +139,14 @@
         >
           <div class="lb-export-head">
             <div>
-              <h2 id="lb-cta-heading" class="lb-export-title">Как попасть в лидерборд</h2>
+              <h2 id="lb-cta-heading" class="lb-export-title">Хотите попасть в таблицу?</h2>
               <p id="lb-cta-subtitle" class="lb-export-subtitle">
-                Экспортируйте одноразовый подписанный код в приложении Neuro и отправьте его через GitHub Issue или почту.
+                Отправьте одноразовый код из приложения Neuro через GitHub или по почте. Аккаунт не нужен.
               </p>
             </div>
             <span id="lb-cta-badge" class="lb-export-badge">БЕЗ АККАУНТА</span>
           </div>
-          <ol id="lb-cta-steps" class="lb-export-steps">
-            <li class="lb-export-step">
-              <span class="lb-export-step-num">1</span>
-              <span>Откройте <strong>Настройки → Лидерборд</strong> в приложении Neuro и укажите никнейм.</span>
-            </li>
-            <li class="lb-export-step">
-              <span class="lb-export-step-num">2</span>
-              <span>Нажмите <strong>«Сгенерировать и скопировать код»</strong> (одноразовая подпись HMAC).</span>
-            </li>
-            <li class="lb-export-step">
-              <span class="lb-export-step-num">3</span>
-              <span>Отправьте код через <strong>GitHub Issue</strong> или на <code>achievementsnwero@gmail.com</code>.</span>
-            </li>
-          </ol>
+          <p class="lb-cta-howto-line"><a id="lb-cta-howto" class="lb-cta-howto" href="#lb-onboarding-slot">Как попасть в таблицу ↑</a></p>
           <div class="lb-export-actions">
             <a
               id="lb-cta-github"
@@ -183,7 +171,7 @@
               class="lb-btn lb-btn--ghost"
               href="mailto:achievementsnwero@gmail.com?subject=%5BLeaderboard%20Submission%5D%20Neuro"
             >
-              Почтовый клиент
+              Отправить по почте
             </a>
           </div>
         </section>
@@ -231,6 +219,6 @@
     <div id="lb-drawer-root"></div>
     <div id="lb-modal-root"></div>
 
-    <script type="module" src="./app.js?v=20261209b"></script>
+    <script type="module" src="./app.js?v=20261209d"></script>
   </body>
 </html>

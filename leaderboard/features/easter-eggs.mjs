@@ -6,6 +6,8 @@ const EGG_IDS = ['konami', 'poke', 'search', 'idle'];
 const STR = {
   ru: {
     konami: 'Код Konami! +30 жизней 🎮',
+    konamiTouch: 'Код Konami для пальцев! +30 жизней 🎮',
+    idleHint: 'Psst… ↑↑↓↓←→←→ 👆👆',
     poke: 'Хватит тыкать! 👉👈',
     search: 'Кто-то звал меня? 👀',
     idle: 'Zzz... разбудишь, когда появятся новые ачивки...',
@@ -19,6 +21,8 @@ const STR = {
   },
   en: {
     konami: 'Konami code! +30 lives 🎮',
+    konamiTouch: 'Touch Konami code! +30 lives 🎮',
+    idleHint: 'Psst… ↑↑↓↓←→←→ 👆👆',
     poke: 'Stop poking me! 👉👈',
     search: 'Did someone call me? 👀',
     idle: 'Zzz... wake me when new achievements drop...',
@@ -68,6 +72,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
 
   function hide() {
     clearTimeout(hideTimer);
+    if (dismissOff) dismissOff();
     if (!node) return;
     const n = node;
     node = null;
@@ -75,7 +80,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
     setTimeout(() => n.remove(), reduced() ? 0 : 300);
   }
 
-  function show({ gif, text, id, side = 'right', ms = 4200, sleepy = false }) {
+  function show({ gif, text, id, side = 'right', ms = 4200, sleepy = false, hint = '' }) {
     hide();
     const foundLine = markFound(id);
     const wrap = document.createElement('div');
@@ -87,6 +92,12 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
     const p = document.createElement('div');
     p.textContent = text;
     bubble.appendChild(p);
+    if (hint) {
+      const h = document.createElement('div');
+      h.className = 'lb-neuro-hint';
+      h.textContent = hint;
+      bubble.appendChild(h);
+    }
     if (foundLine) {
       const f = document.createElement('div');
       f.className = 'lb-neuro-found';
@@ -104,10 +115,34 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
     btn.setAttribute('aria-label', S().dismiss);
     btn.textContent = '×';
     wrap.append(bubble, img, btn);
-    wrap.addEventListener('click', hide);
+    // The wrapper ignores pointer events (CSS); only the bubble and the close button are interactive.
+    bubble.addEventListener('click', hide);
+    btn.addEventListener('click', hide);
     document.body.appendChild(wrap);
     node = wrap;
     hideTimer = setTimeout(hide, ms);
+    armEarlyDismiss(wrap);
+  }
+
+  // Hide early when the user scrolls or taps elsewhere (after a short grace period).
+  let dismissOff = null;
+  function armEarlyDismiss(wrap) {
+    if (dismissOff) dismissOff();
+    const startedAt = Date.now();
+    const onAway = (e) => {
+      if (Date.now() - startedAt < 500) return;
+      if (e.type === 'pointerdown' && wrap.contains(e.target)) return;
+      hide();
+    };
+    document.addEventListener('pointerdown', onAway, { passive: true, capture: true });
+    window.addEventListener('scroll', onAway, { passive: true, capture: true });
+    window.addEventListener('touchmove', onAway, { passive: true, capture: true });
+    dismissOff = () => {
+      document.removeEventListener('pointerdown', onAway, { capture: true });
+      window.removeEventListener('scroll', onAway, { capture: true });
+      window.removeEventListener('touchmove', onAway, { capture: true });
+      dismissOff = null;
+    };
   }
 
   function burst() {
@@ -141,6 +176,78 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
     }
   });
 
+  // 1b. Touch Konami: swipes U U D D L R L R, then tap tap. Passive listeners, never blocks scrolling.
+  const TOUCH_SEQ = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right', 'tap', 'tap'];
+  const isTouchDevice = () => 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+  let tpos = 0;
+  let tResetTimer = 0;
+  let tStart = null;
+  const scrollsX = (el) => {
+    for (let n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 1) {
+        const ox = getComputedStyle(n).overflowX;
+        if (ox === 'auto' || ox === 'scroll') return true;
+      }
+    }
+    return false;
+  };
+  const ignoredTarget = (el) =>
+    !!el?.closest?.('input, textarea, select, [contenteditable]') || scrollsX(el);
+  function touchStep(step) {
+    clearTimeout(tResetTimer);
+    tpos = step === TOUCH_SEQ[tpos] ? tpos + 1 : step === TOUCH_SEQ[0] ? 1 : 0;
+    if (tpos === TOUCH_SEQ.length) {
+      tpos = 0;
+      show({ gif: 'mood-fired', text: S().konamiTouch, id: 'konami', side: 'right', ms: 5000 });
+      burst();
+    } else if (tpos > 0) {
+      tResetTimer = setTimeout(() => (tpos = 0), 4000);
+    }
+  }
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) {
+        tStart = null;
+        tpos = 0; // multi-touch: abandon gesture and sequence
+        return;
+      }
+      const t = e.touches[0];
+      tStart = { id: t.identifier, x: t.clientX, y: t.clientY, time: Date.now(), skip: ignoredTarget(e.target) };
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    'touchend',
+    (e) => {
+      const s = tStart;
+      tStart = null;
+      if (!s || s.skip || e.touches.length !== 0) return;
+      const t = [...e.changedTouches].find((x) => x.identifier === s.id);
+      if (!t) return;
+      const dx = t.clientX - s.x;
+      const dy = t.clientY - s.y;
+      const dt = Date.now() - s.time;
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      let step = '';
+      if (Math.max(ax, ay) < 10 && dt <= 300) step = 'tap';
+      else if (Math.max(ax, ay) >= 40 && dt <= 600) {
+        step = ay >= ax ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right';
+      }
+      if (step) touchStep(step);
+      else tpos = 0; // ambiguous gesture counts as a wrong step
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    'touchcancel',
+    () => {
+      tStart = null;
+    },
+    { passive: true },
+  );
+
   // 2. Hero title x7 clicks within 3 s
   let clicks = [];
   document.addEventListener('click', (e) => {
@@ -172,7 +279,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
   function armIdle() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      show({ gif: 'mood-sleeping', text: S().idle, id: 'idle', side: 'left', ms: 6000, sleepy: true });
+      show({ gif: 'mood-sleeping', text: S().idle, id: 'idle', side: 'left', ms: 6000, sleepy: true, hint: isTouchDevice() ? S().idleHint : '' });
     }, 60000);
   }
   ['pointermove', 'keydown', 'scroll', 'pointerdown'].forEach((ev) =>
@@ -180,7 +287,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
   );
   armIdle();
 
-  // Own-profile reaction (bottom-left so the right-side drawer stays clear)
+  // Own-profile reaction (top-right under the header; does not cover bottom buttons)
   function onOwnProfileOpened({ pct = 0, rank = null } = {}) {
     const s = S();
     let text;
@@ -195,7 +302,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
       text = s.ownLow;
       gif = 'mood-cheerful';
     }
-    show({ gif, text, side: 'left', ms: 4500 });
+    show({ gif, text, side: 'own', ms: 4500 });
     if (rank === 1 || pct >= 80) burst();
   }
 

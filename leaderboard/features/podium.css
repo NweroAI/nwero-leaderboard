@@ -1,0 +1,466 @@
+/* ==========================================================================
+   Pixel podium — stepped 2-1-3 pedestal in the Neuro app style
+   (hard 2px frames, offset pixel shadows, gold / silver / bronze steps)
+   ========================================================================== */
+
+.lb-podium2 {
+  --pod-gold: #f0d48a;
+  --pod-gold-edge: #8a6209;
+  --pod-silver: #dedae6;
+  --pod-silver-edge: #6f6a7a;
+  --pod-bronze: #ecbf9c;
+  --pod-bronze-edge: #8a4f27;
+  --pod-ink: #1d1a21;
+  --pod-shadow: rgba(0, 0, 0, 0.45);
+
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0 14px;
+  padding: 26px 4px 0;
+}
+
+:root[data-theme='light'] .lb-podium2 {
+  --pod-shadow: rgba(40, 20, 60, 0.22);
+}
+
+.lb-podium2--count-1 {
+  grid-template-columns: minmax(0, 340px);
+  justify-content: center;
+}
+
+.lb-podium2--count-2 {
+  grid-template-columns: repeat(2, minmax(0, 300px));
+  justify-content: center;
+}
+
+/* ---- column ------------------------------------------------------------ */
+
+.lb-pod {
+  --pod-tone: var(--pod-silver);
+  --pod-edge: var(--pod-silver-edge);
+  --pod-step-h: 64px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  order: 1;
+}
+
+.lb-pod--1 {
+  --pod-tone: var(--pod-gold);
+  --pod-edge: var(--pod-gold-edge);
+  --pod-step-h: 92px;
+  order: 2;
+}
+
+.lb-pod--3 {
+  --pod-tone: var(--pod-bronze);
+  --pod-edge: var(--pod-bronze-edge);
+  --pod-step-h: 44px;
+  order: 3;
+}
+
+.lb-podium2--count-1 .lb-pod--1,
+.lb-podium2--count-2 .lb-pod--1 {
+  order: 1;
+}
+
+.lb-podium2--count-2 .lb-pod--2 {
+  order: 2;
+}
+
+/* ---- card -------------------------------------------------------------- */
+
+.lb-pod-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 14px 14px;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-top: 4px solid var(--pod-tone);
+  box-shadow: 4px 4px 0 var(--pod-shadow);
+  text-align: center;
+  min-width: 0;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.lb-pod--1 .lb-pod-card {
+  background:
+    linear-gradient(180deg, rgba(240, 212, 138, 0.14), transparent 70%),
+    var(--surface);
+}
+
+.lb-pod--you .lb-pod-card {
+  border-color: var(--frame);
+  border-top-color: var(--pod-tone);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lb-pod:hover .lb-pod-card {
+    border-color: var(--frame);
+    border-top-color: var(--pod-tone);
+    background-color: var(--surface-2);
+  }
+}
+
+.lb-pod:focus-visible .lb-pod-card {
+  outline: 2px solid var(--accent-3);
+  outline-offset: 2px;
+}
+
+.lb-pod:active .lb-pod-card {
+  background-color: var(--surface-2);
+}
+
+/* medal sits on the card's top edge */
+.lb-pod-medal {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 2px solid var(--pod-edge);
+  box-shadow: 2px 2px 0 var(--pod-shadow);
+}
+
+.lb-pod-medal img {
+  width: 28px;
+  height: 28px;
+}
+
+/* silver & bronze stars from the gold pixel star */
+.lb-pod--2 .lb-pod-medal img {
+  filter: grayscale(1) brightness(1.25) contrast(1.05);
+}
+
+.lb-pod--3 .lb-pod-medal img {
+  filter: sepia(0.6) saturate(1.6) hue-rotate(-18deg) brightness(0.88);
+}
+
+/* avatar = player's showcase / rarest achievement (Neuro pixel art) */
+.lb-pod-avatar {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 2px solid var(--pod-edge);
+  background: var(--surface-2);
+  box-shadow: 3px 3px 0 var(--pod-shadow);
+  color: var(--muted);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.lb-pod-avatar img {
+  width: 64px;
+  height: 64px;
+}
+
+.lb-pod--1 .lb-pod-avatar {
+  width: 84px;
+  height: 84px;
+}
+
+.lb-pod--1 .lb-pod-avatar img {
+  width: 76px;
+  height: 76px;
+}
+
+button.lb-pod-avatar--showcase {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.lb-pod-avatar--showcase:focus-visible {
+  outline: 2px solid var(--accent-3);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.lb-pod-avatar--showcase:hover {
+    border-color: var(--frame);
+  }
+}
+
+.lb-pod-name {
+  max-width: 100%;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-pod-you {
+  margin-top: -2px;
+}
+
+.lb-pod-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.lb-pod-score-num {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.lb-pod--1 .lb-pod-score-num {
+  color: var(--rank-1-color);
+  font-size: 26px;
+}
+
+.lb-pod-score-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lb-pod-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.lb-pod-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.lb-pod-badges {
+  justify-content: center;
+}
+
+/* ---- pedestal step ------------------------------------------------------ */
+
+.lb-pod-step {
+  position: relative;
+  height: var(--pod-step-h);
+  margin-top: 8px;
+  display: grid;
+  place-items: center;
+  background-color: var(--pod-tone);
+  /* pixel bricks + top highlight */
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0 4px, transparent 4px),
+    repeating-linear-gradient(90deg, transparent 0 22px, rgba(0, 0, 0, 0.07) 22px 24px),
+    repeating-linear-gradient(180deg, transparent 0 14px, rgba(0, 0, 0, 0.07) 14px 16px);
+  border: 2px solid var(--pod-edge);
+  box-shadow: 4px 4px 0 var(--pod-shadow);
+}
+
+.lb-pod-step-num {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--pod-ink);
+  /* chunky pixel outline */
+  text-shadow:
+    2px 0 0 rgba(255, 255, 255, 0.55),
+    0 2px 0 rgba(255, 255, 255, 0.55),
+    3px 3px 0 rgba(0, 0, 0, 0.18);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-pod--1 .lb-pod-step-num {
+  font-size: 46px;
+}
+
+/* ---- #1 sparkle -------------------------------------------------------- */
+
+.lb-pod-sparkles {
+  position: absolute;
+  inset: -22px 0 auto 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lb-pod-sparkle {
+  position: absolute;
+  image-rendering: pixelated;
+  animation: lb-pod-twinkle 2.4s steps(4, end) infinite;
+}
+
+.lb-pod-sparkle--a {
+  top: -6px;
+  right: 16%;
+}
+
+.lb-pod-sparkle--b {
+  top: 18px;
+  left: 14%;
+  animation-delay: 1.2s;
+}
+
+@keyframes lb-pod-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+.lb-pod--1 .lb-pod-medal {
+  animation: lb-pod-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes lb-pod-glow {
+  0%, 100% { box-shadow: 2px 2px 0 var(--pod-shadow), 0 0 0 0 rgba(240, 212, 138, 0); }
+  50% { box-shadow: 2px 2px 0 var(--pod-shadow), 0 0 12px 2px rgba(240, 212, 138, 0.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-pod-sparkle,
+  .lb-pod--1 .lb-pod-medal {
+    animation: none;
+  }
+}
+
+/* ---- tablet: hide the long details ------------------------------------- */
+
+@media (max-width: 900px) {
+  .lb-pod-badges {
+    display: none;
+  }
+}
+
+/* ---- mobile: compact mini-podium, one row, 2-1-3 ------------------------ */
+
+@media (max-width: 600px) {
+  .lb-podium2 {
+    gap: 0 8px;
+    padding: 22px 0 0;
+  }
+
+  .lb-podium2--count-1 {
+    grid-template-columns: minmax(0, 180px);
+  }
+
+  .lb-podium2--count-2 {
+    grid-template-columns: repeat(2, minmax(0, 160px));
+  }
+
+  .lb-pod { --pod-step-h: 34px; }
+  .lb-pod--1 { --pod-step-h: 50px; }
+  .lb-pod--3 { --pod-step-h: 22px; }
+
+  .lb-pod-card {
+    gap: 3px;
+    padding: 20px 6px 8px;
+    box-shadow: 3px 3px 0 var(--pod-shadow);
+  }
+
+  .lb-pod-medal {
+    top: -16px;
+    width: 28px;
+    height: 28px;
+    margin-left: -14px;
+  }
+
+  .lb-pod-medal img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .lb-pod-avatar {
+    width: 44px;
+    height: 44px;
+    box-shadow: 2px 2px 0 var(--pod-shadow);
+  }
+
+  .lb-pod-avatar img {
+    width: 38px;
+    height: 38px;
+  }
+
+  .lb-pod--1 .lb-pod-avatar {
+    width: 52px;
+    height: 52px;
+  }
+
+  .lb-pod--1 .lb-pod-avatar img {
+    width: 46px;
+    height: 46px;
+  }
+
+  .lb-pod-name {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  .lb-pod-you {
+    display: none;
+  }
+
+  .lb-pod--you .lb-pod-name {
+    color: var(--accent-1);
+  }
+
+  .lb-pod-score-num,
+  .lb-pod--1 .lb-pod-score-num {
+    font-size: 15px;
+  }
+
+  .lb-pod-score-label {
+    font-size: 9px;
+  }
+
+  .lb-pod-details {
+    display: none;
+  }
+
+  .lb-pod-step {
+    margin-top: 6px;
+    box-shadow: 3px 3px 0 var(--pod-shadow);
+  }
+
+  .lb-pod-step-num {
+    font-size: 20px;
+  }
+
+  .lb-pod--1 .lb-pod-step-num {
+    font-size: 28px;
+  }
+
+  .lb-pod--3 .lb-pod-step-num {
+    font-size: 16px;
+  }
+
+  .lb-pod-sparkle--a {
+    top: -2px;
+    right: 6%;
+  }
+
+  .lb-pod-sparkle--b {
+    top: 20px;
+    left: 4%;
+  }
+}
