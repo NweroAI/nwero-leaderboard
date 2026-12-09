@@ -1,7 +1,7 @@
 // "Next goals" — locked achievements / next levels closest to completion.
 // Pure logic (computeNextGoals) + small DOM renderer (renderNextGoals). Owns its RU/EN strings.
 
-import { CATALOG } from '../leaderboard-shared.mjs?v=20261209g';
+import { CATALOG } from '../leaderboard-shared.mjs?v=20261209h';
 
 // Which record counter drives which multi-level achievement (see core leaderboard_codec.validate_payload).
 const STAT_BY_ACH = Object.freeze({ a01: 'k', a02: 'm', a12: 'd' });

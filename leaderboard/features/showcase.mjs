@@ -1,7 +1,7 @@
 // Showcase achievement: the player picks one unlocked, non-secret achievement to show next to their nickname.
 // The choice travels beside the signed code as a separate `showcase: aXX` line (outside the HMAC);
 // the backend honors it only on an accepted submission. Self-contained: owns its RU/EN strings.
-import { CATALOG } from '../leaderboard-shared.mjs?v=20261209g';
+import { CATALOG } from '../leaderboard-shared.mjs?v=20261209h';
 
 const STORE_KEY = 'nwero_lb_showcase';
 const BY_ID = new Map(CATALOG.map((ach) => [ach.id, ach]));

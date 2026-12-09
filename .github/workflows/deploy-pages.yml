@@ -43,21 +43,19 @@ jobs:
           cp -R leaderboard/. _site/
           rm -f _site/used_codes.json _site/LEADERBOARD.md
           python3 - <<'PY'
-          import hashlib, importlib.util, json, os, secrets
+          import hashlib, json, os, secrets
           from pathlib import Path
-          # Same normalization as the browser and process_submission.py (NFC, no invisible chars, trimmed)
-          spec = importlib.util.spec_from_file_location("leaderboard_codec", "core/neuro_core/leaderboard_codec.py")
-          codec = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(codec)
-          pw = codec.normalize_admin_password(os.environ.get("LEADERBOARD_ADMIN_PASSWORD", ""))
+          # Same rules as core/neuro_core/leaderboard_codec.py: trim ASCII whitespace, >= 16 chars.
+          pw = os.environ.get("LEADERBOARD_ADMIN_PASSWORD", "").strip(" \t\n\r\x0b\x0c")
           out = Path("_site/dev-meta.json")
-          if len(pw) >= 6:
+          if len(pw) >= 16:
               salt = secrets.token_hex(16)
               iterations = 200000
               dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), iterations).hex()
               out.write_text(json.dumps({"enabled": True, "salt": salt, "iterations": iterations, "hash": dk}) + "\n", encoding="utf-8")
           else:
-              out.write_text(json.dumps({"enabled": False}) + "\n", encoding="utf-8")
+              reason = "short" if pw else "missing"
+              out.write_text(json.dumps({"enabled": False, "reason": reason}) + "\n", encoding="utf-8")
           PY
 
       - name: Upload Pages artifact
