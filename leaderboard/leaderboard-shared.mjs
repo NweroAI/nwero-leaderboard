@@ -1601,10 +1601,24 @@ export async function decodePlayerExportCode(rawInput) {
 }
 
 /**
+ * Canonical developer password form shared by the browser, the Pages build (`dev-meta.json`)
+ * and `leaderboard_codec.py`: Unicode NFC, invisible characters (BOM, zero-width) removed,
+ * surrounding whitespace trimmed. Prevents "correct password rejected" when the secret or the
+ * typed value was pasted with hidden characters or a different Unicode composition.
+ */
+export function normalizeDevPassword(password) {
+  let s = String(password ?? '');
+  if (typeof s.normalize === 'function') s = s.normalize('NFC');
+  return s.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
+}
+
+/**
  * Verify entered developer password against PBKDF2-HMAC-SHA256 metadata in `./dev-meta.json`.
  */
 export async function verifyDevPasswordHash(password, devMeta) {
-  if (typeof password !== 'string' || password.trim().length < 6) return false;
+  if (typeof password !== 'string') return false;
+  const pw = normalizeDevPassword(password);
+  if (pw.length < 6) return false;
   if (!devMeta || devMeta.enabled !== true) return false;
   const saltBytes = hexToBytes(devMeta.salt);
   const expectedHex = String(devMeta.hash || '').trim().toLowerCase();
@@ -1614,7 +1628,7 @@ export async function verifyDevPasswordHash(password, devMeta) {
 
   const keyMaterial = await globalThis.crypto.subtle.importKey(
     'raw',
-    new TextEncoder().encode(password.trim()),
+    new TextEncoder().encode(pw),
     { name: 'PBKDF2' },
     false,
     ['deriveBits'],
@@ -1647,7 +1661,7 @@ function generateAdminNonce() {
  * Matches `core/neuro_core/leaderboard_codec.py:verify_admin_command` byte-for-byte.
  */
 export async function encodeAdminCommandToken({ op, pidHash, u = '' }, adminPassword) {
-  const pw = String(adminPassword ?? '').trim();
+  const pw = normalizeDevPassword(adminPassword);
   if (pw.length < 6) throw new Error('Developer password must be at least 6 characters');
   if (op !== 'rename' && op !== 'delete') throw new Error('Invalid admin operation');
   const cleanHash = String(pidHash ?? '').trim().toLowerCase();

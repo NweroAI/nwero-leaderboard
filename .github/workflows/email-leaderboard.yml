@@ -1,0 +1,61 @@
+name: Email Leaderboard Bridge
+
+# Players without a GitHub account email their signed code to achievementsnwero@gmail.com.
+# This job reads that mailbox over IMAP every 10 minutes, validates codes with the same logic as
+# GitHub Issue submissions, replies to the sender and redeploys the leaderboard site.
+#
+# Required repository secrets:
+#   GMAIL_APP_PASSWORD  - Google App password for the mailbox (Google Account -> Security ->
+#                         2-Step Verification -> App passwords). IMAP must be enabled in Gmail settings.
+#   LEADERBOARD_SECRET, LEADERBOARD_ADMIN_PASSWORD - already used by "Update Leaderboard".
+# Optional: GMAIL_ADDRESS (defaults to achievementsnwero@gmail.com).
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: leaderboard-email
+  cancel-in-progress: false
+
+jobs:
+  process-email:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python 3.11 (stdlib only)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Process emailed submissions
+        id: bridge
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          LEADERBOARD_SECRET: ${{ secrets.LEADERBOARD_SECRET }}
+          LEADERBOARD_ADMIN_PASSWORD: ${{ secrets.LEADERBOARD_ADMIN_PASSWORD }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/process_email_submissions.py
+
+      # Pushes made with GITHUB_TOKEN do not trigger other workflows, so start the Pages deploy
+      # explicitly (workflow_dispatch is the documented exception). Runs even if a later message
+      # failed, as long as at least one submission was committed.
+      - name: Redeploy leaderboard site
+        if: always() && steps.bridge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-pages.yml --ref main --repo "${{ github.repository }}"
