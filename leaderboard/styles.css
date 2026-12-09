@@ -9,8 +9,9 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --font: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Segoe UI', 'Noto Sans',
-    'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', monospace;
+  --font: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco, Consolas,
+    'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono', monospace, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Noto Color Emoji';
   --font-mono: var(--font);
 
   /* Canonical Neuro «Полночь» dark tokens (app/renderer/shared/ui.css) */
@@ -124,6 +125,8 @@
 html {
   background: var(--bg);
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body.lb-page {
@@ -158,8 +161,10 @@ body.lb-page {
   border: 1px solid var(--border-strong);
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--accent-5);
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-5);
+  }
 }
 
 .lb-root {
@@ -196,8 +201,24 @@ a {
   text-decoration: none;
 }
 
-a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Touch hygiene: no grey flash, no double-tap-zoom delay on controls. */
+a,
+button,
+select,
+summary,
+[role='button'],
+.lb-chip,
+.lb-btn,
+.lb-row,
+.lb-podium-card {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 :focus-visible {
@@ -329,11 +350,13 @@ a:hover {
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
-.lb-btn:hover {
-  border-color: var(--frame);
-  background: var(--surface-3);
-  color: var(--accent-1);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .lb-btn:hover {
+    border-color: var(--frame);
+    background: var(--surface-3);
+    color: var(--accent-1);
+    text-decoration: none;
+  }
 }
 
 .lb-btn:active {
@@ -342,8 +365,7 @@ a:hover {
   color: var(--accent-contrast);
 }
 
-.lb-btn:disabled,
-.lb-btn:disabled:hover {
+.lb-btn:disabled {
   opacity: 0.48;
   border-color: var(--border);
   background: var(--surface);
@@ -357,10 +379,12 @@ a:hover {
   color: var(--accent-contrast);
 }
 
-.lb-btn--primary:hover {
-  background: var(--accent-4);
-  border-color: var(--accent-1);
-  color: var(--accent-contrast);
+@media (hover: hover) and (pointer: fine) {
+  .lb-btn--primary:hover {
+    background: var(--accent-4);
+    border-color: var(--accent-1);
+    color: var(--accent-contrast);
+  }
 }
 
 .lb-btn--email {
@@ -369,10 +393,12 @@ a:hover {
   color: var(--accent-1);
 }
 
-.lb-btn--email:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent-2);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .lb-btn--email:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent-2);
+    color: var(--text);
+  }
 }
 
 .lb-btn--ghost {
@@ -381,10 +407,12 @@ a:hover {
   color: var(--muted);
 }
 
-.lb-btn--ghost:hover {
-  background: var(--hover);
-  border-color: var(--border-strong);
-  color: var(--accent-1);
+@media (hover: hover) and (pointer: fine) {
+  .lb-btn--ghost:hover {
+    background: var(--hover);
+    border-color: var(--border-strong);
+    color: var(--accent-1);
+  }
 }
 
 .lb-btn--danger {
@@ -393,10 +421,12 @@ a:hover {
   color: var(--danger);
 }
 
-.lb-btn--danger:hover {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--bg);
+@media (hover: hover) and (pointer: fine) {
+  .lb-btn--danger:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--bg);
+  }
 }
 
 .lb-btn--sm {
@@ -438,9 +468,11 @@ a:hover {
   color: var(--text);
 }
 
-.lb-input:hover,
-.lb-select:hover {
-  border-color: var(--frame);
+@media (hover: hover) and (pointer: fine) {
+  .lb-input:hover,
+  .lb-select:hover {
+    border-color: var(--frame);
+  }
 }
 
 .lb-input:focus,
@@ -475,15 +507,68 @@ a:hover {
   transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
-.lb-chip:hover {
-  border-color: var(--frame);
-  color: var(--accent-1);
+@media (hover: hover) and (pointer: fine) {
+  .lb-chip:hover {
+    border-color: var(--frame);
+    color: var(--accent-1);
+  }
+}
+
+/* Touch feedback: brief dim + shrink, deliberately unlike the pressed state. */
+.lb-chip:active {
+  transform: scale(0.96);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.lb-chip:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 2px;
 }
 
 .lb-chip[aria-pressed='true'] {
-  background: var(--surface-3);
-  border-color: var(--accent-2);
-  color: var(--accent-1);
+  background: var(--accent-5);
+  border-color: var(--accent-1);
+  color: var(--accent-contrast);
+}
+
+/* Check mark slot is always reserved (hidden when inactive) so toggling a chip
+   never changes its width and shifts its neighbours. */
+.lb-chip[aria-pressed]::before {
+  content: '\2713';
+  font-weight: 800;
+  visibility: hidden;
+  margin-right: -2px;
+}
+
+.lb-chip[aria-pressed='true']::before {
+  visibility: visible;
+}
+
+.lb-chip[aria-pressed='true']:active {
+  background: var(--accent-4);
+  color: var(--accent-contrast);
+}
+
+@media (pointer: coarse) {
+  .lb-chip {
+    min-height: 40px;
+    padding: 6px 14px;
+  }
+
+  .lb-chip-row {
+    gap: 10px;
+  }
+
+  .lb-btn:not(.lb-btn--icon),
+  .lb-select {
+    min-height: 40px;
+  }
+}
+
+.lb-btn:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 2px;
 }
 
 .lb-pill {
@@ -980,9 +1065,11 @@ mark.lb-match {
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.lb-podium-card:hover {
-  background: var(--surface-2);
-  border-color: var(--frame);
+@media (hover: hover) and (pointer: fine) {
+  .lb-podium-card:hover {
+    background: var(--surface-2);
+    border-color: var(--frame);
+  }
 }
 
 .lb-podium-card--1 {
@@ -1170,9 +1257,11 @@ mark.lb-match {
   font-size: 12px;
 }
 
-.lb-search-clear:hover {
-  background: var(--surface-3);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .lb-search-clear:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
 }
 
 .lb-sort-wrap {
@@ -1321,8 +1410,10 @@ mark.lb-match {
   border-bottom: none;
 }
 
-.lb-row:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .lb-row:hover {
+    background: var(--surface-2);
+  }
 }
 
 .lb-row--you {
@@ -1330,8 +1421,10 @@ mark.lb-match {
   box-shadow: inset 3px 0 0 var(--accent-2);
 }
 
-.lb-row--you:hover {
-  background: var(--surface-3);
+@media (hover: hover) and (pointer: fine) {
+  .lb-row--you:hover {
+    background: var(--surface-3);
+  }
 }
 
 .lb-row--flash {

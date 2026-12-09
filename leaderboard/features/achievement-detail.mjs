@@ -59,6 +59,57 @@ const SLEEP_RE = /sleep|night|alone|asleep|сон|ноч|покое|спит/i;
 let openKey = null; // `${pidHash}:${achId}`
 let active = null; // { li, button, plate, key }
 let escInstalled = false;
+let boundPid = ''; // pid of the drawer the grids were last bound for
+let pending = null; // { key } plate to open (animated) on the next bind
+
+function prefersReducedMotion() {
+  return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+function revealPlate(plate, button) {
+  const run = () => {
+    if (!plate.isConnected) return;
+    plate.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  };
+  requestAnimationFrame(run);
+  // The drawer slides in on first open; re-run once it has settled (no-op when already in view).
+  setTimeout(run, 420);
+  if (button?.isConnected) button.focus({ preventScroll: true });
+}
+
+/**
+ * Open (with animation) the plate of one achievement in a player's drawer, scroll it into view and
+ * focus its card button. Works before the drawer is bound (opens on next bind) or while it is open.
+ * @param {{showAll?: () => void}} [opts] showAll switches the drawer filter to "all" and re-renders
+ */
+export function requestAchievementPlate(pidHash, achId, { showAll } = {}) {
+  if (!pidHash || !achId) return;
+  const key = `${pidHash}:${achId}`;
+  const find = () =>
+    boundPid === pidHash
+      ? document.querySelector(`.lb-drawer li.lb-ach-card[data-ach-id="${CSS.escape(achId)}"]`)
+      : null;
+  let card = find();
+  if (!card && boundPid === pidHash && typeof showAll === 'function') {
+    pending = { key };
+    showAll(); // re-render consumes `pending` during bind
+    if (!pending) return;
+    pending = null;
+    card = find();
+  }
+  if (!card) {
+    pending = { key };
+    return;
+  }
+  const button = card.querySelector(':scope > button.lb-ach-hit');
+  if (!button) return;
+  if (active && active.key === key) revealPlate(active.plate, button);
+  else {
+    pending = { key };
+    button.click(); // click handler consumes `pending`
+    pending = null;
+  }
+}
 
 function h(tag, props, ...kids) {
   const node = document.createElement(tag);
@@ -256,6 +307,7 @@ export function bindAchievementDetail(roots, ctx) {
   const unlockedSet = new Set(rec?.a || []);
   const pid = rec?.pidHash || rec?.u || '';
   installEsc();
+  boundPid = pid;
 
   if (active && !active.plate.isConnected) active = null; // drawer re-rendered: old DOM is gone
   if (openKey && !openKey.startsWith(`${pid}:`)) openKey = null; // other player
@@ -283,7 +335,7 @@ export function bindAchievementDetail(roots, ctx) {
         li.classList.add('lb-ach-card--expandable');
         li.append(button);
 
-        const open = (instant) => {
+        const open = (instant, requested = false) => {
           if (active) collapse();
           let level = 0;
           if (unlocked && !masked && ach.levels?.length) {
@@ -313,7 +365,9 @@ export function bindAchievementDetail(roots, ctx) {
           button.setAttribute('aria-expanded', 'true');
           active = { li, button, plate, key };
           openKey = key;
-          if (!instant) {
+          if (requested) {
+            revealPlate(plate, button);
+          } else if (!instant) {
             const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
             requestAnimationFrame(() =>
               plate.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
@@ -323,13 +377,20 @@ export function bindAchievementDetail(roots, ctx) {
 
         button.addEventListener('click', () => {
           if (active && active.key === key) collapse();
-          else open(false);
+          else if (pending && pending.key === key) {
+            pending = null;
+            open(false, true);
+          } else open(false);
         });
 
-        if (openKey === key) open(true);
+        if (pending && pending.key === key) {
+          pending = null;
+          open(false, true);
+        } else if (openKey === key) open(true);
       }
     }
   }
+  if (pending && pending.key.startsWith(`${pid}:`)) pending = null; // card not in this render
 }
 
 export function resetAchievementDetail() {
@@ -338,4 +399,6 @@ export function resetAchievementDetail() {
   }
   active = null;
   openKey = null;
+  pending = null;
+  boundPid = '';
 }

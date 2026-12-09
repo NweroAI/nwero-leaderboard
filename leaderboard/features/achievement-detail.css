@@ -18,8 +18,10 @@
   z-index: 1;
 }
 
-.lb-ach-hit:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .lb-ach-hit:hover {
+    background: var(--hover);
+  }
 }
 
 .lb-ach-hit:focus-visible {

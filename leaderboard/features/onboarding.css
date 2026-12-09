@@ -23,7 +23,7 @@
   text-align: left;
   cursor: pointer;
 }
-.lb-join-toggle:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .lb-join-toggle:hover { background: var(--hover); } }
 .lb-join-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .lb-join-chevron {
   width: 8px;

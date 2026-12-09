@@ -15,6 +15,7 @@ const STR = {
     current: (n) => `Выбрано: ${n}`,
     unset: 'Не выбрано',
     badge: (n) => `Отображаемая ачивка: ${n}`,
+    badgeOpen: (n) => `Отображаемая ачивка: ${n} — открыть`,
     drawer: 'Витрина',
   },
   en: {
@@ -25,6 +26,7 @@ const STR = {
     current: (n) => `Selected: ${n}`,
     unset: 'Not selected',
     badge: (n) => `Showcase achievement: ${n}`,
+    badgeOpen: (n) => `Showcase achievement: ${n} — open`,
     drawer: 'Showcase',
   },
 };
@@ -159,10 +161,26 @@ export function buildShowcasePicker({ lang, record, selected = '', onChange }) {
 }
 
 /** Small icon for table rows / drawer header, or null when the record has no valid showcase. */
-export function buildShowcaseBadge(rec, { lang, size = 18, extraClass = '' } = {}) {
+export function buildShowcaseBadge(rec, { lang, size = 18, extraClass = '', onOpen = null } = {}) {
   if (!rec || !isValidShowcase(rec.sc, rec.a)) return null;
   const ach = BY_ID.get(rec.sc);
   const name = nameOf(ach, lang);
+  if (typeof onOpen === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `lb-sc-badge lb-sc-badge--btn${extraClass ? ` ${extraClass}` : ''}`;
+    btn.title = name;
+    btn.setAttribute('aria-label', strings(lang).badgeOpen(name));
+    btn.dataset.testid = 'lb-showcase-badge';
+    btn.append(sprite(ach, size));
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onOpen(event, rec.sc);
+    });
+    // Enter/Space on the badge must not bubble to the row's own keydown activation.
+    btn.addEventListener('keydown', (event) => event.stopPropagation());
+    return btn;
+  }
   const span = document.createElement('span');
   span.className = `lb-sc-badge${extraClass ? ` ${extraClass}` : ''}`;
   span.title = name;

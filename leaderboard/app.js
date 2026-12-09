@@ -43,7 +43,11 @@ import {
   encodeAdminCommandToken,
   normalizeDevPassword,
 } from './leaderboard-shared.mjs?v=20261209b';
-import { bindAchievementDetail, resetAchievementDetail } from './features/achievement-detail.mjs?v=20261209b';
+import {
+  bindAchievementDetail,
+  resetAchievementDetail,
+  requestAchievementPlate,
+} from './features/achievement-detail.mjs?v=20261209b';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -2750,7 +2754,13 @@ function buildPlayerRow(rec, rarityMap, activeQuery) {
         'div',
         { className: 'lb-player-name-row' },
         nameSpan,
-        buildShowcaseBadge(rec, { lang: state.lang }),
+        buildShowcaseBadge(rec, {
+          lang: state.lang,
+          onOpen: (event, achId) => {
+            openDrawer(rec.pidHash, event.currentTarget);
+            requestAchievementPlate(rec.pidHash, achId, { showAll: showAllDrawerAchievements });
+          },
+        }),
         isYou ? el('span', { className: 'lb-you-pill' }, tr.youBadge) : null,
         hasPlatinum ? el('span', { className: 'lb-plat-tag', title: tr.platinumStarTitle }, '★') : null
       ),
@@ -2831,7 +2841,11 @@ function updatePopulatedShellResults() {
 
   const activeCount = countActiveFilters(state.filters);
   setElementHidden(mountedShell.searchClearBtn, !state.filters.query);
-  setElementHidden(mountedShell.clearBtn, activeCount === 0);
+  // Keep the clear button in layout (visibility, not display:none) so toggling a
+  // filter never shifts the chips under the user's finger.
+  mountedShell.clearBtn.style.visibility = activeCount === 0 ? 'hidden' : 'visible';
+  mountedShell.clearBtn.disabled = activeCount === 0;
+  mountedShell.clearBtn.tabIndex = activeCount === 0 ? -1 : 0;
   mountedShell.filterCountSpan.textContent = String(activeCount);
 
   for (const key of FILTER_CHIP_KEYS) {
@@ -2845,6 +2859,28 @@ function updatePopulatedShellResults() {
     state.myPidHash && rankedRecords.some((r) => r.pidHash === state.myPidHash)
   );
   setElementHidden(mountedShell.jumpBtn, !hasMeInBoard);
+
+  // Freeze the results height across the re-render so the page cannot get
+  // shorter and clamp the scroll position; released on the next interaction
+  // outside the toolbar.
+  const slot = mountedShell.listSlot;
+  const prevHeight = slot.offsetHeight;
+  if (prevHeight > 0) {
+    const cur = parseFloat(slot.style.minHeight) || 0;
+    slot.style.minHeight = `${Math.max(prevHeight, cur)}px`;
+    if (!slot._releaseBound) {
+      slot._releaseBound = true;
+      const release = (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest('.lb-toolbar')) return;
+        slot.style.minHeight = '';
+        slot._releaseBound = false;
+        document.removeEventListener('pointerdown', release, true);
+        document.removeEventListener('wheel', release, true);
+      };
+      document.addEventListener('pointerdown', release, true);
+      document.addEventListener('wheel', release, true);
+    }
+  }
 
   const filtered = filterRecords(rankedRecords, state.filters, rarityMap);
   const sorted = sortRecordsView(filtered, state.sortBy, state.sortDir);
@@ -2914,7 +2950,7 @@ function renderMain() {
   const statsEl = buildStatsGrid(communityStats);
   const podiumEl = buildPodiumSection(rankedRecords, rarityMap);
   const toolbarShell = createToolbarShell();
-  const listSlot = el('div', { style: { display: 'contents' } });
+  const listSlot = el('div', { className: 'lb-list-slot', style: { minWidth: '0' } });
 
   mountedShell = {
     ...toolbarShell,
@@ -3261,7 +3297,13 @@ function renderDrawer() {
           ? el('span', { className: `lb-rank-badge${rankMod} lb-drawer-rank` }, `#${rank}`)
           : el('span', { className: 'lb-profile-unranked lb-drawer-rank' }, tr.drawerUnrankedBadge),
         el('h2', { id: 'lb-drawer-title', className: 'lb-drawer-name', raw: true }, rec.u),
-        buildShowcaseBadge(rec, { lang: state.lang, size: 24, extraClass: 'lb-sc-badge--drawer' }),
+        buildShowcaseBadge(rec, {
+          lang: state.lang,
+          size: 24,
+          extraClass: 'lb-sc-badge--drawer',
+          onOpen: (_event, achId) =>
+            requestAchievementPlate(rec.pidHash, achId, { showAll: showAllDrawerAchievements }),
+        }),
         isOwnProfile
           ? el(
               'span',
@@ -3389,6 +3431,13 @@ function renderDrawer() {
   if (!state.activeModal) {
     closeBtn.focus();
   }
+}
+
+/** Reset the drawer filter to "all" and re-render (used when a requested plate's card is filtered out). */
+function showAllDrawerAchievements() {
+  if (state.drawerFilter === 'all') return;
+  state.drawerFilter = 'all';
+  renderDrawer();
 }
 
 function openDrawer(pidHash, triggerEl = null) {
