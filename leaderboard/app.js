@@ -1,7 +1,7 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
-import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209f';
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209g';
 import {
   renderOnboarding,
   initDeepLinks,
@@ -9,15 +9,15 @@ import {
   parseProfileHash,
   revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261209f';
-import { renderNextGoals } from './features/next-goals.mjs?v=20261209f';
-import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261209f';
+} from './features/onboarding.mjs?v=20261209g';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261209g';
+import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261209g';
 import {
   buildShowcasePicker,
   buildShowcaseBadge,
   initialShowcase,
   withShowcaseLine,
-} from './features/showcase.mjs?v=20261209f';
+} from './features/showcase.mjs?v=20261209g';
 
 import {
   TOTAL_ACHIEVEMENTS,
@@ -45,12 +45,12 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209f';
+} from './leaderboard-shared.mjs?v=20261209g';
 import {
   bindAchievementDetail,
   resetAchievementDetail,
   requestAchievementPlate,
-} from './features/achievement-detail.mjs?v=20261209f';
+} from './features/achievement-detail.mjs?v=20261209g';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -3167,7 +3167,7 @@ function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, { isOwnP
   const maxLvl = ach.levels.length;
   const pts = isUnlocked
     ? achievementPoints(ach, lvl)
-    : achievementPoints(ach, maxLvl > 0 ? maxLvl : 1);
+    : achievementPoints(ach, 1); // locked: what unlocking (level 1) gives
 
   const tags = [];
   if (maxLvl > 0) {
@@ -3188,7 +3188,7 @@ function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, { isOwnP
 
   let condText = achCondition(ach);
   if (maxLvl > 0) {
-    const targetIdx = isUnlocked ? Math.max(0, lvl - 1) : maxLvl - 1;
+    const targetIdx = isUnlocked ? Math.max(0, lvl - 1) : 0; // locked: the unlock threshold
     const threshold = ach.levels[targetIdx];
     if (threshold !== undefined) {
       condText = `${condText}: ${formatInt(threshold)}`;

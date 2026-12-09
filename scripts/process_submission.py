@@ -484,7 +484,8 @@ def process_submission(
         )
 
     # Step 3: Derive public `pidHash` strictly from private `pid` (never write or log raw `pid`)
-    pid_hash = active_codec.compute_pid_hash(payload["pid"])
+    # v2 codes carry only the hash (`ph` -> `pidHash`); legacy v1 payloads still carry the raw pid.
+    pid_hash = payload.get("pidHash") or active_codec.compute_pid_hash(payload["pid"])
     nonce = payload["id"]
 
     # Step 5: Single-use nonce enforcement

@@ -15,7 +15,8 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+LEGACY_SCHEMA_VERSION = 1
 MAX_CODE_CHARS = 4096
 MAX_ISSUE_BODY_CHARS = 65536
 
@@ -36,8 +37,11 @@ PLACEHOLDER_SECRETS = frozenset({
 _FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
 _FORBIDDEN_META_CHARS = frozenset({"<", ">", "&", '"', "'", "`", "|", "[", "]", "(", ")", "*", "~", "#", "\\"})
 
-_ALLOWED_PAYLOAD_KEYS = frozenset({"v", "id", "pid", "u", "a", "lv", "s", "m", "k", "d", "p"})
-_REQUIRED_PAYLOAD_KEYS = frozenset({"v", "id", "pid", "u", "a", "s", "m", "k", "d", "p"})
+# v1 (legacy installed clients) carries the raw `pid`; v2 carries only `ph` = compute_pid_hash(pid).
+_ALLOWED_PAYLOAD_KEYS_V1 = frozenset({"v", "id", "pid", "u", "a", "lv", "s", "m", "k", "d", "p"})
+_REQUIRED_PAYLOAD_KEYS_V1 = frozenset({"v", "id", "pid", "u", "a", "s", "m", "k", "d", "p"})
+_ALLOWED_PAYLOAD_KEYS_V2 = frozenset({"v", "id", "ph", "u", "a", "lv", "s", "m", "k", "d", "p"})
+_REQUIRED_PAYLOAD_KEYS_V2 = frozenset({"v", "id", "ph", "u", "a", "s", "m", "k", "d", "p"})
 
 _MAX_MESSAGES = 1_000_000
 _MAX_SONGS = 200_000
@@ -176,28 +180,42 @@ def total_levels(unlocked_ids: Iterable[str], levels: Mapping[str, int] | None =
 
 
 def validate_payload(data: dict[str, Any]) -> dict[str, Any]:
-    """Strictly validate schema, types, catalog bounds, cross-achievement rules, and score."""
+    """Strictly validate schema, types, catalog bounds, cross-achievement rules, and score.
+
+    Accepts v1 (raw `pid`, legacy) and v2 (`ph`). The result always carries `pidHash` and never the
+    raw `pid`; `v` keeps the version that was decoded.
+    """
     if not isinstance(data, dict):
         raise LeaderboardValidationError("Payload must be a JSON object")
 
-    extra_keys = set(data.keys()) - _ALLOWED_PAYLOAD_KEYS
+    version = _require_strict_int(data.get("v"), "v")
+    if version == SCHEMA_VERSION:
+        allowed_keys, required_keys = _ALLOWED_PAYLOAD_KEYS_V2, _REQUIRED_PAYLOAD_KEYS_V2
+    elif version == LEGACY_SCHEMA_VERSION:
+        allowed_keys, required_keys = _ALLOWED_PAYLOAD_KEYS_V1, _REQUIRED_PAYLOAD_KEYS_V1
+    else:
+        raise LeaderboardValidationError(f"Unsupported schema version: {version}")
+
+    extra_keys = set(data.keys()) - allowed_keys
     if extra_keys:
         raise LeaderboardValidationError(f"Unexpected payload fields: {sorted(extra_keys)}")
-    missing_keys = _REQUIRED_PAYLOAD_KEYS - set(data.keys())
+    missing_keys = required_keys - set(data.keys())
     if missing_keys:
         raise LeaderboardValidationError(f"Missing required payload fields: {sorted(missing_keys)}")
-
-    version = _require_strict_int(data["v"], "v")
-    if version != SCHEMA_VERSION:
-        raise LeaderboardValidationError(f"Unsupported schema version: {version}")
 
     nonce = data["id"]
     if not isinstance(nonce, str) or not NONCE_RE.fullmatch(nonce):
         raise LeaderboardValidationError("Invalid single-use code nonce 'id'")
 
-    pid = data["pid"]
-    if not isinstance(pid, str) or not PID_RE.fullmatch(pid):
-        raise LeaderboardValidationError("Invalid player identifier 'pid'")
+    if version == LEGACY_SCHEMA_VERSION:
+        pid = data["pid"]
+        if not isinstance(pid, str) or not PID_RE.fullmatch(pid):
+            raise LeaderboardValidationError("Invalid player identifier 'pid'")
+        pid_hash = compute_pid_hash(pid)  # raw pid is never kept
+    else:
+        pid_hash = data["ph"]
+        if not isinstance(pid_hash, str) or not _PID_HASH_RE.fullmatch(pid_hash):
+            raise LeaderboardValidationError("Invalid player hash 'ph'")
 
     nickname = sanitize_nickname(data["u"], strict=True)
 
@@ -291,9 +309,9 @@ def validate_payload(data: dict[str, Any]) -> dict[str, Any]:
         raise LeaderboardValidationError(f"Score 's' ({s}) does not match computed score ({expected_s})")
 
     return {
-        "v": SCHEMA_VERSION,
+        "v": version,
         "id": nonce,
-        "pid": pid,
+        "pidHash": pid_hash,
         "u": nickname,
         "a": normalized_a,
         "lv": normalized_lv,
@@ -318,8 +336,21 @@ def encode_signed_code(payload: dict[str, Any], secret: str) -> str:
     if not is_secret_configured(secret):
         raise LeaderboardError("LEADERBOARD_SECRET is not configured")
 
-    normalized = validate_payload(payload)
+    # Encoders emit only v2: raw `pid` (or an already-normalized `pidHash`) becomes `ph`.
+    src = dict(payload) if isinstance(payload, dict) else payload
+    if isinstance(src, dict):
+        if "pid" in src and "ph" not in src:
+            pid_val = src.pop("pid")
+            if not isinstance(pid_val, str) or not PID_RE.fullmatch(pid_val):
+                raise LeaderboardValidationError("Invalid player identifier 'pid'")
+            src["ph"] = compute_pid_hash(pid_val)
+        elif "pidHash" in src and "ph" not in src:
+            src["ph"] = src.pop("pidHash")
+        if "ph" in src:
+            src["v"] = SCHEMA_VERSION
+    normalized = validate_payload(src)
     wire = dict(normalized)
+    wire["ph"] = wire.pop("pidHash")
     if not wire["lv"]:
         wire.pop("lv")
 

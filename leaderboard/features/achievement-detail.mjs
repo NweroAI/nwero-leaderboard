@@ -319,7 +319,7 @@ function buildPlate(info, s, instant) {
         h('h4', { className: 'lb-ach-plate-name' }, name),
         h('div', { className: 'lb-ach-plate-badges' }, ...badges),
         h('p', { className: 'lb-ach-plate-cond' }, cond),
-        !masked && ach.quote ? h('blockquote', { className: 'lb-ach-plate-quote' }, ach.quote) : null,
+        !masked && ach.quote && lang !== 'en' ? h('blockquote', { className: 'lb-ach-plate-quote' }, ach.quote) : null, // quotes exist only in Russian
         stats,
         levelsNode
       ),
@@ -376,7 +376,7 @@ export function bindAchievementDetail(roots, ctx) {
               level = 1;
             }
           }
-          const lvlForPts = ach.levels?.length ? (unlocked ? level : ach.levels.length) : 1;
+          const lvlForPts = ach.levels?.length && unlocked ? level : 1; // locked: points for unlocking
           let pts = 0;
           try {
             pts = ctx.achievementPoints(ach, lvlForPts);

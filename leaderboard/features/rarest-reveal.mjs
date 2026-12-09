@@ -173,7 +173,7 @@ export function openRarestReveal(o) {
     h('div', { className: 'lb-rr-tier' }, tier),
     h('h2', { className: 'lb-rr-name' }, ...[...o.name].map((ch, i) => h('span', { style: { '--i': i } }, ch))),
     h('p', { className: 'lb-rr-cond' }, o.condition),
-    o.ach.quote ? h('blockquote', { className: 'lb-rr-quote' }, o.ach.quote) : null,
+    o.ach.quote && o.lang !== 'en' ? h('blockquote', { className: 'lb-rr-quote' }, o.ach.quote) : null,
     h(
       'div',
       { className: 'lb-rr-stats' },
