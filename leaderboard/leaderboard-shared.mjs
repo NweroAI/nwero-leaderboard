@@ -1483,7 +1483,8 @@ export function selectHighlightBadges(record, rarityMap = null, limit = 4, revea
 
   const maxVisible = Math.max(1, Math.trunc(Number(limit) || 4));
   const visible = items.slice(0, maxVisible);
-  const remainingCount = Math.max(0, unlocked.length - visible.length);
+  // Count only what this viewer may see: hidden secrets must not leak through the "+N" counter.
+  const remainingCount = Math.max(0, items.length - visible.length);
   return { visible, remainingCount };
 }
 
@@ -1555,14 +1556,17 @@ export async function decodePlayerExportCode(rawInput) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Некорректный JSON внутри кода.');
   }
-  if (parsed.v !== 1 || typeof parsed.pid !== 'string' || parsed.pid.length < 16) {
+  // v1 (legacy clients) carries the raw `pid`; v2 carries only `ph` = 16-hex pid hash.
+  const isV1 = parsed.v === 1 && typeof parsed.pid === 'string' && parsed.pid.length >= 16;
+  const isV2 = parsed.v === 2 && typeof parsed.ph === 'string' && /^[0-9a-f]{16}$/.test(parsed.ph);
+  if (!isV1 && !isV2) {
     throw new Error('Неподдерживаемая версия или повреждённый профиль в коде.');
   }
   const u = typeof parsed.u === 'string' ? parsed.u.trim() : '';
   if (u.length < 2 || u.length > 24 || !Array.isArray(parsed.a)) {
     throw new Error('Повреждённые поля игрока внутри кода.');
   }
-  const pidHash = await computePidHashHex16(parsed.pid);
+  const pidHash = isV2 ? parsed.ph : await computePidHashHex16(parsed.pid);
   const validIds = [];
   const seen = new Set();
   for (const id of parsed.a) {

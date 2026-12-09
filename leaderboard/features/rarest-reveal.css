@@ -1,0 +1,532 @@
+/* ==========================================================================
+   Rarest achievement reveal — pixel spotlight, rotating rays, shockwave rings,
+   particle burst, letter-by-letter name. Neuro app look: hard frames, offset shadows.
+   ========================================================================== */
+
+/* ---- stats card becomes a trigger --------------------------------------- */
+
+.lb-stat-card--rarest.is-clickable {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.lb-stat-card--rarest.is-clickable::after {
+  /* idle shimmer sweep across the card */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(240, 212, 138, 0.16) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: lb-rr-card-sweep 4.5s ease-in-out 1.5s infinite;
+  pointer-events: none;
+}
+
+.lb-stat-card--rarest.is-clickable .lb-stat-rarest-icon {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 0 rgba(240, 212, 138, 0.5);
+  animation: lb-rr-card-pulse 2.6s ease-in-out infinite;
+}
+
+.lb-stat-card--rarest.is-clickable:focus-visible {
+  outline: 2px solid var(--accent-3);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lb-stat-card--rarest.is-clickable:hover {
+    border-color: var(--warning);
+  }
+}
+
+.lb-stat-card--rarest.is-clickable:active {
+  background-color: var(--surface-2);
+}
+
+.lb-rr-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--warning);
+}
+
+@keyframes lb-rr-card-sweep {
+  0%, 60% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes lb-rr-card-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 212, 138, 0); }
+  50% { box-shadow: 0 0 10px 2px rgba(240, 212, 138, 0.45); }
+}
+
+/* ---- overlay ------------------------------------------------------------- */
+
+.lb-rr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 50% 40%, rgba(70, 40, 110, 0.55), transparent 60%),
+    rgba(6, 4, 10, 0.86);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lb-rr-backdrop.is-open {
+  opacity: 1;
+}
+
+.lb-rr-backdrop.is-closing {
+  opacity: 0;
+}
+
+.lb-rr-flash {
+  position: fixed;
+  inset: 0;
+  background: #fff6d6;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-open .lb-rr-flash {
+  animation: lb-rr-flash 700ms ease-out 380ms both;
+}
+
+@keyframes lb-rr-flash {
+  0% { opacity: 0; }
+  12% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+
+/* ---- card ---------------------------------------------------------------- */
+
+.lb-rr-card {
+  --rr-gold: #f0d48a;
+  --rr-gold-edge: #8a6209;
+
+  position: relative;
+  width: min(420px, 100%);
+  padding: 22px 20px 20px;
+  background: #17131d;
+  color: #f2f0f4;
+  border: 2px solid var(--rr-gold);
+  box-shadow:
+    0 0 0 2px #17131d,
+    0 0 0 4px var(--rr-gold-edge),
+    8px 8px 0 4px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  transform: translateY(18px) scale(0.96);
+  opacity: 0;
+}
+
+.is-open .lb-rr-card {
+  animation: lb-rr-card-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) 60ms both;
+}
+
+@keyframes lb-rr-card-in {
+  from { transform: translateY(18px) scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.lb-rr--rare { --rr-gold: #caa8ee; --rr-gold-edge: #7c53a3; }
+.lb-rr--uncommon { --rr-gold: #b9b3bd; --rr-gold-edge: #57505e; }
+
+.lb-rr-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: #221c2a;
+  color: #f2f0f4;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+  z-index: 3;
+}
+
+.lb-rr-close:focus-visible {
+  outline: 2px solid var(--rr-gold);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lb-rr-close:hover {
+    border-color: var(--rr-gold);
+  }
+}
+
+.lb-rr-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rr-gold);
+}
+
+/* ---- stage: rays, glow, rings, burst, icon ------------------------------- */
+
+.lb-rr-stage {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  margin: 6px auto 2px;
+  display: grid;
+  place-items: center;
+}
+
+.lb-rr-rays {
+  position: absolute;
+  inset: -30px;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(240, 212, 138, 0.2) 0deg 7deg,
+    transparent 7deg 22.5deg
+  );
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%);
+  mask: radial-gradient(circle, #000 18%, transparent 68%);
+  opacity: 0;
+}
+
+.lb-rr--rare .lb-rr-rays {
+  background: repeating-conic-gradient(from 0deg, rgba(202, 168, 238, 0.22) 0deg 7deg, transparent 7deg 22.5deg);
+}
+
+.is-open .lb-rr-rays {
+  animation:
+    lb-rr-fade-in 600ms ease 450ms both,
+    lb-rr-spin 18s linear 450ms infinite;
+}
+
+.lb-rr-glow {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240, 212, 138, 0.45), transparent 70%);
+  opacity: 0;
+}
+
+.lb-rr--rare .lb-rr-glow {
+  background: radial-gradient(circle, rgba(202, 168, 238, 0.45), transparent 70%);
+}
+
+.is-open .lb-rr-glow {
+  animation: lb-rr-fade-in 500ms ease 400ms both, lb-rr-breathe 3s ease-in-out 900ms infinite;
+}
+
+/* pixel shockwave: square rings (app is square, not round) */
+.lb-rr-ring {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border: 4px solid var(--rr-gold);
+  opacity: 0;
+  transform: scale(0.6) rotate(45deg);
+}
+
+.is-open .lb-rr-ring {
+  animation: lb-rr-ring 900ms cubic-bezier(0.1, 0.7, 0.3, 1) 420ms both;
+}
+
+.is-open .lb-rr-ring--2 {
+  animation-delay: 560ms;
+  border-width: 2px;
+}
+
+.lb-rr-burst {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 0;
+  height: 0;
+}
+
+.lb-rr-burst i {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  opacity: 0;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.4);
+}
+
+.is-open .lb-rr-burst i {
+  animation: lb-rr-particle 1100ms cubic-bezier(0.15, 0.8, 0.3, 1) var(--delay, 520ms) both;
+}
+
+.lb-rr-icon {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  display: grid;
+  place-items: center;
+  background: #221c2a;
+  border: 3px solid var(--rr-gold);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  transform: scale(0);
+  z-index: 2;
+}
+
+.lb-rr-icon img {
+  width: 128px;
+  height: 128px;
+  image-rendering: pixelated;
+}
+
+.is-open .lb-rr-icon {
+  animation: lb-rr-pop 650ms cubic-bezier(0.2, 1.6, 0.4, 1) 300ms both;
+}
+
+.lb-rr-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 48%, transparent 62%);
+  transform: translateX(-120%);
+}
+
+.is-open .lb-rr-shine {
+  animation: lb-rr-shine 900ms ease 950ms both, lb-rr-shine 900ms ease 4.5s infinite;
+}
+
+/* ---- texts ---------------------------------------------------------------- */
+
+.lb-rr-tier {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border: 2px solid var(--rr-gold);
+  background: rgba(240, 212, 138, 0.12);
+  color: var(--rr-gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0;
+}
+
+.is-open .lb-rr-tier {
+  animation: lb-rr-stamp 380ms cubic-bezier(0.2, 1.4, 0.4, 1) 900ms both;
+}
+
+.lb-rr-name {
+  margin: 10px 0 4px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+.lb-rr-name span {
+  display: inline-block;
+  white-space: pre;
+  opacity: 0;
+}
+
+.is-open .lb-rr-name span {
+  animation: lb-rr-letter 260ms steps(3, end) calc(1000ms + var(--i) * 45ms) both;
+}
+
+.lb-rr-cond {
+  margin: 0;
+  font-size: 13px;
+  color: #d7d2db;
+}
+
+.lb-rr-quote {
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--rr-gold);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  font-style: italic;
+  color: #b9b3bd;
+  text-align: left;
+}
+
+.lb-rr-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-rr-rate {
+  color: var(--rr-gold);
+}
+
+.lb-rr-pts {
+  color: #caa8ee;
+}
+
+.lb-rr-holders {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px dashed rgba(255, 255, 255, 0.12);
+}
+
+.lb-rr-holders-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #aaa3af;
+}
+
+.lb-rr-holder {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: #221c2a;
+  color: #f2f0f4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.lb-rr-holder:focus-visible {
+  outline: 2px solid var(--rr-gold);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lb-rr-holder:hover {
+    border-color: var(--rr-gold);
+  }
+}
+
+.lb-rr-more {
+  font-size: 11px;
+  color: #aaa3af;
+}
+
+.lb-rr-neuro {
+  position: absolute;
+  left: -18px;
+  bottom: -22px;
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-open .lb-rr-neuro {
+  animation: lb-rr-neuro-in 500ms cubic-bezier(0.2, 1.5, 0.4, 1) 1500ms both;
+}
+
+/* ---- keyframes ------------------------------------------------------------ */
+
+@keyframes lb-rr-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lb-rr-spin { to { transform: rotate(360deg); } }
+@keyframes lb-rr-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+@keyframes lb-rr-pop {
+  0% { transform: scale(0) rotate(-12deg); }
+  70% { transform: scale(1.12) rotate(2deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@keyframes lb-rr-ring {
+  0% { opacity: 0.9; transform: scale(0.6) rotate(45deg); }
+  100% { opacity: 0; transform: scale(2.1) rotate(45deg); }
+}
+
+@keyframes lb-rr-particle {
+  0% { opacity: 1; transform: translate(0, 0); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)); }
+}
+
+@keyframes lb-rr-shine {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+
+@keyframes lb-rr-stamp {
+  0% { opacity: 0; transform: scale(1.8); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes lb-rr-letter {
+  0% { opacity: 0; transform: translateY(-6px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes lb-rr-neuro-in {
+  0% { opacity: 0; transform: translate(-20px, 20px) scale(0.6); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ---- small phones --------------------------------------------------------- */
+
+@media (max-width: 380px) {
+  .lb-rr-stage { width: 180px; height: 180px; }
+  .lb-rr-icon { width: 120px; height: 120px; }
+  .lb-rr-icon img { width: 104px; height: 104px; }
+  .lb-rr-name { font-size: 20px; }
+  .lb-rr-neuro { width: 56px; height: 56px; left: -8px; bottom: -16px; }
+}
+
+/* ---- reduced motion: everything visible, no animation --------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-stat-card--rarest.is-clickable::after,
+  .lb-stat-card--rarest.is-clickable .lb-stat-rarest-icon {
+    animation: none;
+  }
+
+  .lb-rr-backdrop,
+  .lb-rr-backdrop *,
+  .lb-rr-backdrop *::before,
+  .lb-rr-backdrop *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .lb-rr-card,
+  .lb-rr-icon,
+  .lb-rr-tier,
+  .lb-rr-name span,
+  .lb-rr-neuro,
+  .lb-rr-rays,
+  .lb-rr-glow {
+    opacity: 1;
+    transform: none;
+  }
+
+  .lb-rr-ring,
+  .lb-rr-burst,
+  .lb-rr-flash,
+  .lb-rr-shine {
+    display: none;
+  }
+}
