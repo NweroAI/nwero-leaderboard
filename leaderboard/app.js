@@ -1,6 +1,21 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209b';
+import {
+  renderOnboarding,
+  initDeepLinks,
+  syncProfileHash,
+  createShareButton,
+} from './features/onboarding.mjs?v=20261209b';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261209b';
+import {
+  buildShowcasePicker,
+  buildShowcaseBadge,
+  initialShowcase,
+  withShowcaseLine,
+} from './features/showcase.mjs?v=20261209b';
+
 import {
   TOTAL_ACHIEVEMENTS,
   TOTAL_LEVELS,
@@ -27,7 +42,8 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209a';
+} from './leaderboard-shared.mjs?v=20261209b';
+import { bindAchievementDetail, resetAchievementDetail } from './features/achievement-detail.mjs?v=20261209b';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -677,17 +693,18 @@ function getActiveRawRecords() {
   return Array.isArray(state.liveRecords) ? state.liveRecords : [];
 }
 
-function buildPrefilledGithubSubmitUrl(code, title = '') {
+function buildPrefilledGithubSubmitUrl(code, title = '', showcase = '') {
   const params = new URLSearchParams();
   params.set('template', 'leaderboard.yml');
   if (title) params.set('title', title);
   if (code) params.set('code', code);
+  if (showcase) params.set('showcase', showcase);
   return `https://github.com/NweroAI/nwero-leaderboard/issues/new?${params.toString()}`;
 }
 
-function buildPrefilledEmailSubmitUrl(code) {
+function buildPrefilledEmailSubmitUrl(code, showcase = '') {
   const subject = '[Leaderboard Submission] Neuro';
-  const body = code ? `Neuro Leaderboard Single-Use Submission Code:\n\n${code}\n` : '';
+  const body = code ? withShowcaseLine(`Neuro Leaderboard Single-Use Submission Code:\n\n${code}\n`, showcase) : '';
   return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
     'achievementsnwero@gmail.com'
   )}&su=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
@@ -775,6 +792,7 @@ function applyLang(nextLang, persist = true) {
   renderBanners();
   renderDevStatusStrip();
   renderProfileCard();
+  renderOnboarding(state.lang);
   renderMain();
   if (state.drawerPidHash || state.drawerCustomRecord) {
     renderDrawer();
@@ -1000,6 +1018,15 @@ async function signInWithProfileCode(rawInput) {
     if (state.drawerPidHash || state.drawerCustomRecord) {
       renderDrawer();
     }
+    try {
+      const liveRec = findCurrentPlayerRecord(decoded.pidHash);
+      eggs.onOwnProfileOpened?.({
+        pct: Math.round((decoded.record.a.length / TOTAL_ACHIEVEMENTS) * 100),
+        rank: liveRec ? liveRec.globalRank : null,
+      });
+    } catch {
+      /* easter egg is optional */
+    }
     return true;
   } catch (err) {
     state.profileError = err instanceof Error ? err.message : tr.profileEmptyCodeError;
@@ -1044,6 +1071,8 @@ function openOwnProfileDrawer(triggerEl = null) {
   state.drawerTriggerEl = triggerEl || document.activeElement;
   renderDrawer();
 }
+
+let profileShowcaseChoice = ''; // showcase achievement id picked in the profile card ('' = keep current)
 
 function renderProfileCard() {
   const slot = document.getElementById('lb-profile-slot');
@@ -1149,6 +1178,7 @@ function renderProfileCard() {
   const lvTotal = totalLevels(record.a, record.lv);
   const breakdown = computeScoreBreakdown(record.a, record.lv);
   const rankMod = rank && rank >= 1 && rank <= 3 ? ` lb-rank-badge--${rank}` : '';
+  profileShowcaseChoice = initialShowcase(record, liveRec);
 
   const rankBadge = rank
     ? el(
@@ -1289,7 +1319,7 @@ function renderProfileCard() {
         'a',
         {
           className: 'lb-btn lb-btn--github',
-          href: buildPrefilledGithubSubmitUrl(code),
+          href: buildPrefilledGithubSubmitUrl(code, '', profileShowcaseChoice),
           target: '_blank',
           rel: 'noopener noreferrer',
           dataset: { testid: 'lb-profile-submit-gh' },
@@ -1300,7 +1330,7 @@ function renderProfileCard() {
         'a',
         {
           className: 'lb-btn lb-btn--email',
-          href: buildPrefilledEmailSubmitUrl(code),
+          href: buildPrefilledEmailSubmitUrl(code, profileShowcaseChoice),
           target: '_blank',
           rel: 'noopener noreferrer',
           dataset: { testid: 'lb-profile-submit-email' },
@@ -1308,6 +1338,26 @@ function renderProfileCard() {
         tr.profileSubmitCodeEmail
       )
     )
+  );
+
+  // Showcase achievement picker: updates the submit links in place (no re-render).
+  card.querySelector('.lb-profile-actions')?.before(
+    buildShowcasePicker({
+      lang: state.lang,
+      record,
+      selected: profileShowcaseChoice,
+      onChange: (id) => {
+        profileShowcaseChoice = id;
+        card.querySelector('[data-testid="lb-profile-submit-gh"]')?.setAttribute(
+          'href',
+          buildPrefilledGithubSubmitUrl(code, '', id)
+        );
+        card.querySelector('[data-testid="lb-profile-submit-email"]')?.setAttribute(
+          'href',
+          buildPrefilledEmailSubmitUrl(code, id)
+        );
+      },
+    })
   );
 
   slot.replaceChildren(card);
@@ -2700,6 +2750,7 @@ function buildPlayerRow(rec, rarityMap, activeQuery) {
         'div',
         { className: 'lb-player-name-row' },
         nameSpan,
+        buildShowcaseBadge(rec, { lang: state.lang }),
         isYou ? el('span', { className: 'lb-you-pill' }, tr.youBadge) : null,
         hasPlatinum ? el('span', { className: 'lb-plat-tag', title: tr.platinumStarTitle }, '★') : null
       ),
@@ -3045,6 +3096,15 @@ function buildDrawerGroupsNodes(rec, rarityMap, { isOwnProfile = false } = {}) {
     );
   }
 
+  bindAchievementDetail(sections, {
+    rec,
+    rarityMap,
+    isOwnProfile,
+    lang: state.lang,
+    catalog: CATALOG,
+    resolveUnlockedLevel,
+    achievementPoints,
+  });
   return sections;
 }
 
@@ -3201,6 +3261,7 @@ function renderDrawer() {
           ? el('span', { className: `lb-rank-badge${rankMod} lb-drawer-rank` }, `#${rank}`)
           : el('span', { className: 'lb-profile-unranked lb-drawer-rank' }, tr.drawerUnrankedBadge),
         el('h2', { id: 'lb-drawer-title', className: 'lb-drawer-name', raw: true }, rec.u),
+        buildShowcaseBadge(rec, { lang: state.lang, size: 24, extraClass: 'lb-sc-badge--drawer' }),
         isOwnProfile
           ? el(
               'span',
@@ -3211,7 +3272,12 @@ function renderDrawer() {
             ? el('span', { className: 'lb-you-pill' }, tr.youBadge)
             : null
       ),
-      closeBtn
+      el(
+        'div',
+        { className: 'lb-drawer-header-actions' },
+        liveRec && !state.drawerCustomRecord ? createShareButton(rec.pidHash, state.lang, rec.u) : null,
+        closeBtn
+      )
     ),
     el(
       'div',
@@ -3286,6 +3352,7 @@ function renderDrawer() {
         el('span', { className: 'lb-domain-pill lb-domain-pill--d' }, tr.drawerDomains.d(formatInt(rec.d))),
         el('span', { className: 'lb-domain-pill lb-domain-pill--p' }, tr.drawerDomains.p(formatInt(rec.p)))
       ),
+      renderNextGoals(rec, { lang: state.lang, isOwnProfile, titleOf: achTitle }),
       el(
         'div',
         { className: 'lb-drawer-controls' },
@@ -3330,9 +3397,11 @@ function openDrawer(pidHash, triggerEl = null) {
   state.drawerFilter = 'all';
   state.drawerTriggerEl = triggerEl || document.activeElement;
   renderDrawer();
+  syncProfileHash(pidHash);
 }
 
 function closeDrawer() {
+  resetAchievementDetail();
   const root = document.getElementById('lb-drawer-root');
   if (root) {
     root.replaceChildren();
@@ -3341,6 +3410,7 @@ function closeDrawer() {
     document.body.style.overflow = '';
   }
   const returnTo = state.drawerTriggerEl;
+  syncProfileHash(null);
   state.drawerPidHash = null;
   state.drawerCustomRecord = null;
   state.drawerTriggerEl = null;
@@ -3501,6 +3571,15 @@ async function loadLiveLeaderboard({ manual = false } = {}) {
   renderBanners();
   renderMain();
   renderProfileCard();
+  if (state.liveRecords !== null) {
+    initDeepLinks({
+      hasRecord: (pid) => Boolean(findCurrentPlayerRecord(pid)),
+      open: (pid) => openDrawer(pid),
+      close: () => closeDrawer(),
+      getOpenPid: () => state.drawerPidHash,
+      isCustomOpen: () => Boolean(state.drawerCustomRecord),
+    });
+  }
 }
 
 async function resolveMyPidHash(params) {
@@ -3552,7 +3631,7 @@ const onNoMailLinkClick = (event) => {
   const code = state.myProfile?.code || '';
   openNoMailClientModal({
     mailtoUrl: event?.currentTarget?.getAttribute('href') || EMAIL_SUBMIT_URL,
-    gmailUrl: code ? buildPrefilledEmailSubmitUrl(code) : GMAIL_SUBMIT_URL,
+    gmailUrl: code ? buildPrefilledEmailSubmitUrl(code, profileShowcaseChoice) : GMAIL_SUBMIT_URL,
     triggerEl: event?.currentTarget || null,
   });
 };
@@ -3560,6 +3639,8 @@ const onNoMailLinkClick = (event) => {
 const onDevToggleClick = (event) => {
   openDevAuthModal(event.currentTarget);
 };
+
+const eggs = initEasterEggs({ getLang: () => state.lang });
 
 async function initApp() {
   if (activeFetchController) {
@@ -3641,6 +3722,7 @@ async function initApp() {
   renderBanners();
   renderDevStatusStrip();
   renderProfileCard();
+  renderOnboarding(state.lang);
   renderModal();
   renderMain();
   await loadLiveLeaderboard({ manual: false });

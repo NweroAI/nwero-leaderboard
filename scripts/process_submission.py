@@ -250,6 +250,34 @@ def render_leaderboard_markdown(
     return "\n".join(lines) + "\n"
 
 
+_SHOWCASE_LINE_RE = re.compile(r"^[ \t>*_-]*showcase[ \t]*[:=][ \t]*`?([A-Za-z]\d{1,3})`?[ \t]*$", re.IGNORECASE | re.MULTILINE)
+_SHOWCASE_FORM_RE = re.compile(
+    r"^###[^\n]*(?:showcase|отображаем)[^\n]*\n+[ \t]*`?([A-Za-z]\d{1,3})`?[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def parse_showcase_request(text: str) -> str | None:
+    """Extract the optional player-chosen showcase achievement id from a submission body.
+
+    Accepts a plain `showcase: a12` line (email / manual) or the GitHub Issue Form layout
+    (`### <label>` heading followed by the value). Returns a lowercase id or None. Validity
+    against the player's unlocked set is checked later by `resolve_showcase`.
+    """
+    if not isinstance(text, str):
+        return None
+    match = _SHOWCASE_LINE_RE.search(text) or _SHOWCASE_FORM_RE.search(text)
+    return match.group(1).lower() if match else None
+
+
+def is_valid_showcase(codec: Any, aid: Any, unlocked: Sequence[str]) -> bool:
+    """Showcase must be a catalog id, unlocked by the player, and not a secret achievement."""
+    if not isinstance(aid, str):
+        return False
+    item = codec.CATALOG_BY_ID.get(aid)
+    return item is not None and not item.get("secret", False) and aid in set(unlocked)
+
+
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -284,8 +312,13 @@ def _reject_issue(
 def _check_existing_player_policy(
     old_rec: dict[str, Any],
     new_payload: dict[str, Any],
+    new_showcase: str | None = None,
 ) -> tuple[bool, str, str, str]:
-    """Check regression and identical stale submission rules against an existing `pidHash` row."""
+    """Check regression and identical stale submission rules against an existing `pidHash` row.
+
+    `new_showcase` is the effective (already validated) showcase id the row would get; a change in
+    it alone makes an otherwise identical submission acceptable.
+    """
     old_s = int(old_rec["s"])
     new_s = int(new_payload["s"])
     old_a = list(old_rec.get("a", []))
@@ -331,6 +364,7 @@ def _check_existing_player_policy(
         and new_a == old_a
         and new_lv == old_lv
         and new_stats == old_stats
+        and new_showcase == old_rec.get("sc")
     ):
         return (
             False,
@@ -476,8 +510,20 @@ def process_submission(
     ]
     matched_existing = next((row for row in existing_records if row.get("pidHash") == pid_hash), None)
 
+    # Showcase: optional, outside the HMAC; honored only on this accepted, nonce-burning submission.
+    requested_showcase = parse_showcase_request(issue_body)
+    previous_sc = matched_existing.get("sc") if matched_existing is not None else None
+    showcase_ignored = False
+    if requested_showcase is not None and is_valid_showcase(active_codec, requested_showcase, payload["a"]):
+        effective_showcase: str | None = requested_showcase
+    else:
+        showcase_ignored = requested_showcase is not None
+        effective_showcase = previous_sc if is_valid_showcase(active_codec, previous_sc, payload["a"]) else None
+
     if matched_existing is not None:
-        ok, err_reason, ru_err, en_err = _check_existing_player_policy(matched_existing, payload)
+        ok, err_reason, ru_err, en_err = _check_existing_player_policy(
+            matched_existing, payload, effective_showcase
+        )
         if not ok:
             return _reject_issue(
                 github_client,
@@ -500,6 +546,8 @@ def process_submission(
         "p": payload["p"],
         "updatedAt": now_iso,
     }
+    if effective_showcase is not None:
+        new_row["sc"] = effective_showcase
 
     updated_records = [row for row in existing_records if row.get("pidHash") != pid_hash]
     updated_records.append(new_row)
@@ -538,6 +586,13 @@ def process_submission(
         f"- **Ачивки / Achievements:** **{unlocked_count}/{TOTAL_ACHIEVEMENTS}** (уровни: `{tier_total}/{TOTAL_LEVEL_STEPS}`)\n"
         f"- **Таблица лидеров / Live Leaderboard:** [{live_url}]({live_url})\n"
     )
+    if effective_showcase is not None:
+        success_comment += f"- **Отображаемая ачивка / Showcase achievement:** `{effective_showcase}`\n"
+    if showcase_ignored:
+        success_comment += (
+            "\n_Отображаемая ачивка не применена: нужна открытая обычная (не секретная) ачивка. / "
+            "Showcase achievement ignored: it must be an unlocked, non-secret achievement._\n"
+        )
     github_client.post_comment(issue_number, success_comment)
     github_client.close_issue(issue_number, state_reason="completed")
 
