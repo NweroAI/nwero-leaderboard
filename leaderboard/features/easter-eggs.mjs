@@ -72,6 +72,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
 
   function hide() {
     clearTimeout(hideTimer);
+    if (dismissOff) dismissOff();
     if (!node) return;
     const n = node;
     node = null;
@@ -114,10 +115,34 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
     btn.setAttribute('aria-label', S().dismiss);
     btn.textContent = '×';
     wrap.append(bubble, img, btn);
-    wrap.addEventListener('click', hide);
+    // The wrapper ignores pointer events (CSS); only the bubble and the close button are interactive.
+    bubble.addEventListener('click', hide);
+    btn.addEventListener('click', hide);
     document.body.appendChild(wrap);
     node = wrap;
     hideTimer = setTimeout(hide, ms);
+    armEarlyDismiss(wrap);
+  }
+
+  // Hide early when the user scrolls or taps elsewhere (after a short grace period).
+  let dismissOff = null;
+  function armEarlyDismiss(wrap) {
+    if (dismissOff) dismissOff();
+    const startedAt = Date.now();
+    const onAway = (e) => {
+      if (Date.now() - startedAt < 500) return;
+      if (e.type === 'pointerdown' && wrap.contains(e.target)) return;
+      hide();
+    };
+    document.addEventListener('pointerdown', onAway, { passive: true, capture: true });
+    window.addEventListener('scroll', onAway, { passive: true, capture: true });
+    window.addEventListener('touchmove', onAway, { passive: true, capture: true });
+    dismissOff = () => {
+      document.removeEventListener('pointerdown', onAway, { capture: true });
+      window.removeEventListener('scroll', onAway, { capture: true });
+      window.removeEventListener('touchmove', onAway, { capture: true });
+      dismissOff = null;
+    };
   }
 
   function burst() {
@@ -262,7 +287,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
   );
   armIdle();
 
-  // Own-profile reaction (bottom-left so the right-side drawer stays clear)
+  // Own-profile reaction (top-right under the header; does not cover bottom buttons)
   function onOwnProfileOpened({ pct = 0, rank = null } = {}) {
     const s = S();
     let text;
@@ -277,7 +302,7 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
       text = s.ownLow;
       gif = 'mood-cheerful';
     }
-    show({ gif, text, side: 'left', ms: 4500 });
+    show({ gif, text, side: 'own', ms: 4500 });
     if (rank === 1 || pct >= 80) burst();
   }
 

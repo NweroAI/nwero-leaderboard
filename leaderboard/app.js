@@ -1,20 +1,22 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
-import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209b';
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209c';
 import {
   renderOnboarding,
   initDeepLinks,
   syncProfileHash,
+  parseProfileHash,
+  revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261209b';
-import { renderNextGoals } from './features/next-goals.mjs?v=20261209b';
+} from './features/onboarding.mjs?v=20261209c';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261209c';
 import {
   buildShowcasePicker,
   buildShowcaseBadge,
   initialShowcase,
   withShowcaseLine,
-} from './features/showcase.mjs?v=20261209b';
+} from './features/showcase.mjs?v=20261209c';
 
 import {
   TOTAL_ACHIEVEMENTS,
@@ -42,12 +44,12 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209b';
+} from './leaderboard-shared.mjs?v=20261209c';
 import {
   bindAchievementDetail,
   resetAchievementDetail,
   requestAchievementPlate,
-} from './features/achievement-detail.mjs?v=20261209b';
+} from './features/achievement-detail.mjs?v=20261209c';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -79,21 +81,15 @@ const I18N = Object.freeze({
     heroTitle: 'NEURO LEADERBOARD',
     heroSubtitle: 'Глобальный рейтинг достижений Neuro · 52 ачивки · 90 уровней',
     submitGithub: 'Отправить через GitHub',
-    submitGmail: 'Отправить через Gmail',
-    submitEmail: 'Почтовый клиент',
+    submitGmail: 'Отправить через Gmail',    submitEmail: 'Отправить по почте',
     sourceCache: 'Локальный кэш',
     sourceOffline: 'Офлайн-снимок',
     sourceUpdatedPrefix: 'Обновлено:',
     sourceOfflineNote: 'Не удалось получить свежий leaderboard.json — показана сохранённая копия.',
-    ctaTitle: 'Как попасть в лидерборд',
-    ctaSubtitle:
-      'Экспортируйте одноразовый подписанный код в приложении Neuro и отправьте его через GitHub Issue или почту.',
+    ctaTitle: 'Хотите попасть в таблицу?',
+    ctaSubtitle: 'Отправьте одноразовый код из приложения Neuro через GitHub или по почте. Аккаунт не нужен.',
     ctaBadge: 'БЕЗ АККАУНТА',
-    ctaSteps: [
-      ['Откройте ', 'Настройки → Лидерборд', ' в приложении Neuro и укажите никнейм.'],
-      ['Нажмите ', '«Сгенерировать и скопировать код»', ' (одноразовая подпись HMAC).'],
-      ['Отправьте код через ', 'GitHub Issue', ' или на ', 'achievementsnwero@gmail.com', '.'],
-    ],
+    ctaHowTo: 'Как попасть в таблицу ↑',
     statsSectionAria: 'Статистика сообщества',
     statPlayersLabel: 'Игроков в рейтинге',
     statPlatinumSub: (n) => `Платину открыли: ${n}`,
@@ -156,7 +152,7 @@ const I18N = Object.freeze({
     filterActivityLabel: 'Пороги активности',
     filterActivityGroupAria: 'Фильтры по статистике',
     resultsCount: (shown, total) => `Показано ${shown} из ${total} игроков`,
-    resultsRankPreserved: 'Глобальный ранг #N сохранён',
+    resultsRankPreserved: 'Ранг игрока не меняется при фильтрах',
     tableAria: 'Таблица игроков',
     colRank: '#',
     colPlayer: 'Игрок',
@@ -208,6 +204,10 @@ const I18N = Object.freeze({
     drawerUnlocked: (n) => `Открытые (${n})`,
     drawerLocked: (n) => `Закрытые (${n})`,
     drawerUpdated: (d) => `Обновлено: ${d}`,
+    drawerGroupCount: (n, total) => `${n} из ${total}`,
+    drawerGroupCountTitle: (n, total) => `Открыто ${n} из ${total}`,
+    rarityTitle: (pct) => `Есть у ${pct}% игроков`,
+    rarityLabel: (pct) => `${pct}% игроков`,
     drawerUnrankedBadge: 'Вне таблицы',
     secretMaskedTitle: '???',
     secretOwnLockedCond: 'Секретная ачивка — откроется сама',
@@ -221,7 +221,7 @@ const I18N = Object.freeze({
     profileInputAria: 'Одноразовый код профиля Neuro',
     profileSubmit: 'Войти по коду',
     profilePrivacyNote:
-      'Приватность: код декодируется полностью локально в браузере; сырой идентификатор pid никогда не покидает ваше устройство.',
+      'Код проверяется прямо в браузере и никуда не отправляется.',
     profileOpenDrawer: 'Мои ачивки (открытые / закрытые)',
     profileLogout: 'Выйти',
     profileNotRanked: 'Ещё не в таблице',
@@ -293,22 +293,17 @@ const I18N = Object.freeze({
     langAria: 'Switch language to Russian (Переключить на русский)',
     heroTitle: 'NEURO LEADERBOARD',
     heroSubtitle: 'Global Neuro Achievements Ranking · 52 Achievements · 90 Levels',
-    submitGithub: 'Submit via GitHub',
-    submitGmail: 'Submit via Gmail',
-    submitEmail: 'Mail App',
+    submitGithub: 'Send via GitHub',
+    submitGmail: 'Send via Gmail',
+    submitEmail: 'Send by email',
     sourceCache: 'Local Cache',
     sourceOffline: 'Offline Snapshot',
     sourceUpdatedPrefix: 'Cached:',
     sourceOfflineNote: 'Could not reach live leaderboard.json — showing last cached snapshot.',
-    ctaTitle: 'How to Join the Leaderboard',
-    ctaSubtitle:
-      'Export a single-use HMAC-signed code inside the Neuro desktop app and submit it via GitHub Issue or Email.',
+    ctaTitle: 'Want to join the leaderboard?',
+    ctaSubtitle: 'Send the single-use code from the Neuro app via GitHub or by email. No account needed.',
     ctaBadge: 'NO ACCOUNT NEEDED',
-    ctaSteps: [
-      ['Open ', 'Settings → Leaderboard', ' in the Neuro desktop app and pick a nickname.'],
-      ['Click ', '“Generate & Copy Code”', ' (single-use local HMAC signature).'],
-      ['Submit your code via ', 'GitHub Issue', ' or email it to ', 'achievementsnwero@gmail.com', '.'],
-    ],
+    ctaHowTo: 'How to join ↑',
     statsSectionAria: 'Community statistics',
     statPlayersLabel: 'Ranked Players',
     statPlatinumSub: (n) => `Platinum unlocked: ${n}`,
@@ -371,7 +366,7 @@ const I18N = Object.freeze({
     filterActivityLabel: 'Activity Thresholds',
     filterActivityGroupAria: 'Filter by activity stats',
     resultsCount: (shown, total) => `Showing ${shown} of ${total} players`,
-    resultsRankPreserved: 'Global rank #N preserved',
+    resultsRankPreserved: 'Ranks stay global when filtering',
     tableAria: 'Ranked players list',
     colRank: '#',
     colPlayer: 'Player',
@@ -423,6 +418,10 @@ const I18N = Object.freeze({
     drawerUnlocked: (n) => `Unlocked (${n})`,
     drawerLocked: (n) => `Locked (${n})`,
     drawerUpdated: (d) => `Updated: ${d}`,
+    drawerGroupCount: (n, total) => `${n} of ${total}`,
+    drawerGroupCountTitle: (n, total) => `Unlocked ${n} of ${total}`,
+    rarityTitle: (pct) => `Unlocked by ${pct}% of players`,
+    rarityLabel: (pct) => `${pct}% of players`,
     drawerUnrankedBadge: 'Unranked',
     secretMaskedTitle: '???',
     secretOwnLockedCond: 'Secret achievement — unlocks automatically',
@@ -436,12 +435,12 @@ const I18N = Object.freeze({
     profileInputAria: 'Single-use Neuro profile code',
     profileSubmit: 'Open Profile',
     profilePrivacyNote:
-      'Privacy: your code is decoded 100% locally in your browser; your raw pid never leaves this device.',
+      'The code is checked right in your browser and is not sent anywhere.',
     profileOpenDrawer: 'My Achievements (Unlocked / Locked)',
     profileLogout: 'Sign Out',
     profileNotRanked: 'Not on board yet',
-    profileSubmitCodeGh: 'Submit This Code via GitHub',
-    profileSubmitCodeEmail: 'Submit via Email',
+    profileSubmitCodeGh: 'Send this code via GitHub',
+    profileSubmitCodeEmail: 'Send by email',
     profileEmptyCodeError: 'Paste a code exported from Neuro (Settings → Leaderboard).',
     devBtnLabel: '⚙ Dev',
     devBtnActive: '⚙ Dev: ON',
@@ -555,6 +554,13 @@ function setElementHidden(node, isHidden) {
   }
 }
 
+/** Lock/unlock page scroll under a modal or drawer (html + body, so iOS does not scroll the page behind). */
+function setScrollLock(locked) {
+  const v = locked ? 'hidden' : '';
+  document.documentElement.style.overflow = v;
+  document.body.style.overflow = v;
+}
+
 /**
  * Pure DOM element constructor using `createElement` + `createTextNode` only.
  */
@@ -666,6 +672,10 @@ function formatDateShort(iso) {
   const d = new Date(ts);
   const locale = state.lang === 'en' ? 'en-GB' : 'ru-RU';
   try {
+    // RU: 09.12.2026; EN: "9 Dec 2026" (numeric dd/mm vs mm/dd is ambiguous for English readers).
+    if (state.lang === 'en') {
+      return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
     return new Intl.DateTimeFormat(locale, {
       day: '2-digit',
       month: '2-digit',
@@ -686,11 +696,16 @@ function achCondition(ach) {
   return state.lang === 'en' && ach.cond_en ? ach.cond_en : ach.cond;
 }
 
+// 'Ваш список' is a catalog category (the 17 base achievements), not a heading addressed to the viewer,
+// so it is shown with a neutral name on every profile (RU and EN consistent).
+const GROUP_DISPLAY_RU = Object.freeze({ 'Ваш список': 'Основные' });
+const GROUP_DISPLAY_EN = Object.freeze({ 'Ваш список': 'Core' });
+
 function groupTitle(groupName) {
-  if (state.lang === 'en' && GROUP_LABELS_EN[groupName]) {
-    return GROUP_LABELS_EN[groupName];
+  if (state.lang === 'en') {
+    return GROUP_DISPLAY_EN[groupName] || GROUP_LABELS_EN[groupName] || groupName;
   }
-  return groupName;
+  return GROUP_DISPLAY_RU[groupName] || groupName;
 }
 
 function getActiveRawRecords() {
@@ -864,35 +879,16 @@ function syncStaticChrome() {
   const ctaBadge = document.getElementById('lb-cta-badge');
   if (ctaBadge) ctaBadge.textContent = tr.ctaBadge;
 
-  const ctaSteps = document.getElementById('lb-cta-steps');
-  if (ctaSteps) {
-    const step1 = el(
-      'li',
-      { className: 'lb-export-step' },
-      el('span', { className: 'lb-export-step-num' }, '1'),
-      el('span', null, tr.ctaSteps[0][0], el('strong', null, tr.ctaSteps[0][1]), tr.ctaSteps[0][2])
-    );
-    const step2 = el(
-      'li',
-      { className: 'lb-export-step' },
-      el('span', { className: 'lb-export-step-num' }, '2'),
-      el('span', null, tr.ctaSteps[1][0], el('strong', null, tr.ctaSteps[1][1]), tr.ctaSteps[1][2])
-    );
-    const step3 = el(
-      'li',
-      { className: 'lb-export-step' },
-      el('span', { className: 'lb-export-step-num' }, '3'),
-      el(
-        'span',
-        null,
-        tr.ctaSteps[2][0],
-        el('strong', null, tr.ctaSteps[2][1]),
-        tr.ctaSteps[2][2],
-        el('code', null, tr.ctaSteps[2][3]),
-        tr.ctaSteps[2][4]
-      )
-    );
-    ctaSteps.replaceChildren(step1, step2, step3);
+  const ctaHowTo = document.getElementById('lb-cta-howto');
+  if (ctaHowTo) {
+    ctaHowTo.textContent = tr.ctaHowTo;
+    if (!ctaHowTo.dataset.bound) {
+      ctaHowTo.dataset.bound = '1';
+      ctaHowTo.addEventListener('click', (event) => {
+        event.preventDefault();
+        revealOnboarding();
+      });
+    }
   }
 
   const ctaGh = document.getElementById('lb-cta-github');
@@ -1074,6 +1070,15 @@ function openOwnProfileDrawer(triggerEl = null) {
   state.drawerFilter = 'all';
   state.drawerTriggerEl = triggerEl || document.activeElement;
   renderDrawer();
+  // Own (code-based) drawer has no shareable hash, but still gets a history entry so Back closes it.
+  if (!drawerHistoryPushed) {
+    try {
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#me`);
+      drawerHistoryPushed = true;
+    } catch {
+      // history API unavailable - Back simply leaves the page.
+    }
+  }
 }
 
 let profileShowcaseChoice = ''; // showcase achievement id picked in the profile card ('' = keep current)
@@ -1104,7 +1109,7 @@ function renderProfileCard() {
           state.profileError = '';
           e.target.dataset.invalid = 'false';
           const errEl = slot.querySelector('[data-testid="lb-profile-error"]');
-          if (errEl) setElementHidden(errEl, true);
+          if (errEl) errEl.textContent = '';
         }
       },
     });
@@ -1130,17 +1135,16 @@ function renderProfileCard() {
       )
     );
 
-    const errorNode = state.profileError
-      ? el(
-          'div',
-          {
-            className: 'lb-field-error',
-            role: 'alert',
-            dataset: { testid: 'lb-profile-error' },
-          },
-          state.profileError
-        )
-      : null;
+    // Always present with a reserved height, so showing/clearing the message never shifts the page.
+    const errorNode = el(
+      'div',
+      {
+        className: 'lb-field-error lb-field-error--slot',
+        role: 'alert',
+        dataset: { testid: 'lb-profile-error' },
+      },
+      state.profileError || ''
+    );
 
     const card = el(
       'section',
@@ -1477,7 +1481,7 @@ function closeModal() {
   }
   state.activeModal = null;
   if (!state.drawerPidHash && !state.drawerCustomRecord) {
-    document.body.style.overflow = '';
+    setScrollLock(false);
   }
   const returnTo = state.modalTriggerEl;
   state.modalTriggerEl = null;
@@ -2038,8 +2042,8 @@ function renderModal() {
   );
 
   root.replaceChildren(backdrop);
-  document.body.style.overflow = 'hidden';
-  if (focusTarget && typeof focusTarget.focus === 'function') {
+  setScrollLock(true);
+  if (focusTarget &&typeof focusTarget.focus === 'function') {
     focusTarget.focus();
   }
 }
@@ -2303,12 +2307,12 @@ function buildBadgeStrip(rec, rarityMap, { extraClass = '', limit = 4, iconSize 
 
 function attachPlayerActivation(node, pidHash) {
   node.addEventListener('click', (event) => {
-    openDrawer(pidHash, event.currentTarget);
+    openDrawer(pidHash, event.currentTarget, { push: true });
   });
   node.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      openDrawer(pidHash, event.currentTarget);
+      openDrawer(pidHash, event.currentTarget, { push: true });
     }
   });
 }
@@ -2757,7 +2761,7 @@ function buildPlayerRow(rec, rarityMap, activeQuery) {
         buildShowcaseBadge(rec, {
           lang: state.lang,
           onOpen: (event, achId) => {
-            openDrawer(rec.pidHash, event.currentTarget);
+            openDrawer(rec.pidHash, event.currentTarget, { push: true });
             requestAchievementPlate(rec.pidHash, achId, { showAll: showAllDrawerAchievements });
           },
         }),
@@ -3023,7 +3027,11 @@ function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, { isOwnP
           isHiddenOtherUnlocked
             ? el('span', { className: 'lb-secret-state-pill' }, tr.secretUnlockedHiddenTag)
             : null,
-          el('span', { className: 'lb-rarity-tag' }, `${pct}%`)
+          el(
+            'span',
+            { className: 'lb-rarity-tag', title: tr.rarityTitle(pct), 'aria-label': tr.rarityTitle(pct) },
+            tr.rarityLabel(pct)
+          )
         )
       )
     );
@@ -3051,7 +3059,13 @@ function buildDrawerAchievementCard(ach, isUnlocked, lvMap, rarityInfo, { isOwnP
     }
     tags.push(el('span', { className: 'lb-level-dots', 'aria-hidden': 'true' }, ...dots));
   }
-  tags.push(el('span', { className: 'lb-rarity-tag' }, `${pct}%`));
+  tags.push(
+    el(
+      'span',
+      { className: 'lb-rarity-tag', title: tr.rarityTitle(pct), 'aria-label': tr.rarityTitle(pct) },
+      tr.rarityLabel(pct)
+    )
+  );
 
   let condText = achCondition(ach);
   if (maxLvl > 0) {
@@ -3117,7 +3131,14 @@ function buildDrawerGroupsNodes(rec, rarityMap, { isOwnProfile = false } = {}) {
           'div',
           { className: 'lb-ach-group-head' },
           el('h3', { className: 'lb-ach-group-title' }, groupTitle(groupName)),
-          el('span', { className: 'lb-ach-group-count' }, `${unlockedInGroup} / ${groupCatalog.length}`)
+          el(
+            'span',
+            {
+              className: 'lb-ach-group-count',
+              title: t().drawerGroupCountTitle(unlockedInGroup, groupCatalog.length),
+            },
+            t().drawerGroupCount(unlockedInGroup, groupCatalog.length)
+          )
         ),
         el(
           'ul',
@@ -3153,7 +3174,7 @@ function renderDrawer() {
   if (!rec) {
     root.replaceChildren();
     if (!state.activeModal) {
-      document.body.style.overflow = '';
+      setScrollLock(false);
     }
     return;
   }
@@ -3427,7 +3448,7 @@ function renderDrawer() {
   );
 
   root.replaceChildren(backdrop);
-  document.body.style.overflow = 'hidden';
+  setScrollLock(true);
   if (!state.activeModal) {
     closeBtn.focus();
   }
@@ -3440,26 +3461,64 @@ function showAllDrawerAchievements() {
   renderDrawer();
 }
 
-function openDrawer(pidHash, triggerEl = null) {
+// True while the current history entry was pushed by us for an open drawer (so Back closes it).
+let drawerHistoryPushed = false;
+
+// Back/forward while the own-profile drawer (#me, not handled by onboarding's deep links) is open.
+const onOwnDrawerHistory = () => {
+  if (state.drawerCustomRecord && window.location.hash !== '#me') {
+    closeDrawer({ fromHistory: true });
+  }
+};
+window.addEventListener('popstate', onOwnDrawerHistory);
+window.addEventListener('hashchange', onOwnDrawerHistory);
+
+/** opts.push: add a history entry (user actions). Deep links / hash changes reuse the current one. */
+function openDrawer(pidHash, triggerEl = null, opts = {}) {
   state.drawerPidHash = pidHash;
   state.drawerCustomRecord = null;
   state.drawerFilter = 'all';
   state.drawerTriggerEl = triggerEl || document.activeElement;
   renderDrawer();
+  if (opts.push && !drawerHistoryPushed) {
+    try {
+      if (parseProfileHash() !== pidHash) {
+        window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#p=${pidHash}`);
+      }
+      drawerHistoryPushed = true;
+      return;
+    } catch {
+      // history API unavailable - fall back to replaceState below.
+    }
+  }
   syncProfileHash(pidHash);
 }
 
-function closeDrawer() {
+/** opts.fromHistory: the entry is already gone (Back / hash change) - do not touch history again. */
+function closeDrawer(opts = {}) {
+  let popPushedEntry = false;
+  if (drawerHistoryPushed) {
+    drawerHistoryPushed = false;
+    popPushedEntry = !opts.fromHistory && (Boolean(parseProfileHash()) || window.location.hash === '#me');
+  }
   resetAchievementDetail();
   const root = document.getElementById('lb-drawer-root');
   if (root) {
     root.replaceChildren();
   }
   if (!state.activeModal) {
-    document.body.style.overflow = '';
+    setScrollLock(false);
   }
   const returnTo = state.drawerTriggerEl;
-  syncProfileHash(null);
+  if (popPushedEntry) {
+    try {
+      window.history.back();
+    } catch {
+      syncProfileHash(null);
+    }
+  } else {
+    syncProfileHash(null);
+  }
   state.drawerPidHash = null;
   state.drawerCustomRecord = null;
   state.drawerTriggerEl = null;
@@ -3624,7 +3683,7 @@ async function loadLiveLeaderboard({ manual = false } = {}) {
     initDeepLinks({
       hasRecord: (pid) => Boolean(findCurrentPlayerRecord(pid)),
       open: (pid) => openDrawer(pid),
-      close: () => closeDrawer(),
+      close: () => closeDrawer({ fromHistory: true }),
       getOpenPid: () => state.drawerPidHash,
       isCustomOpen: () => Boolean(state.drawerCustomRecord),
     });

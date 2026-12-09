@@ -17,21 +17,21 @@ const STR = {
       `Отправьте код через <b>GitHub Issue</b> или на <code>${MAIL}</code>. Аккаунт не нужен.`,
     ],
     github: 'Отправить через GitHub',
-    email: 'Написать на почту',
+    email: 'Отправить по почте',
     share: 'Поделиться',
     shareAria: 'Поделиться ссылкой на профиль',
     copied: 'Ссылка скопирована',
     copyFail: 'Не удалось скопировать ссылку',
   },
   en: {
-    title: 'How to join',
+    title: 'How to join the leaderboard',
     toggleAria: 'Show or hide the instructions',
     steps: [
       'Open <b>Settings → Leaderboard</b> in the Neuro app and set a nickname.',
       'Press <b>"Generate and copy code"</b>. The code is single-use.',
       `Send the code via a <b>GitHub Issue</b> or to <code>${MAIL}</code>. No account needed.`,
     ],
-    github: 'Submit via GitHub',
+    github: 'Send via GitHub',
     email: 'Send by email',
     share: 'Share',
     shareAria: 'Share a link to this profile',
@@ -139,9 +139,22 @@ export function renderOnboarding(lang) {
     apply();
   });
   apply();
+  revealJoin = () => {
+    joinOpen = true;
+    apply();
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    toggle.focus({ preventScroll: true });
+  };
 
   card.append(toggle, body);
   slot.replaceChildren(card);
+}
+
+let revealJoin = null;
+/** Expand the "How to join" block and scroll to it (used by the bottom CTA link). */
+export function revealOnboarding() {
+  if (revealJoin) revealJoin();
 }
 
 // ---------------------------------------------------------------- deep links
@@ -197,6 +210,8 @@ export function initDeepLinks(h) {
   if (!listening) {
     listening = true;
     window.addEventListener('hashchange', applyHash);
+    // Safari may deliver only popstate for fragment-only history traversal; applyHash is idempotent.
+    window.addEventListener('popstate', applyHash);
   }
   if (!initialDone) {
     initialDone = true; // an unknown pidHash is simply ignored

@@ -99,11 +99,11 @@
   --faint: #625b6a;
 
   --ok: #2e9e66;
-  --warning: #a8790f;
+  --warning: #8a6209;
   --danger: #c4524b;
   --info: var(--accent-2);
   --ok-soft: rgba(46, 158, 102, 0.1);
-  --warning-soft: rgba(168, 121, 15, 0.1);
+  --warning-soft: rgba(138, 98, 9, 0.1);
   --danger-soft: rgba(196, 82, 75, 0.1);
   --info-soft: rgba(124, 83, 163, 0.09);
 
@@ -125,6 +125,7 @@
 html {
   background: var(--bg);
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -514,10 +515,10 @@ summary,
   }
 }
 
-/* Touch feedback: brief dim + shrink, deliberately unlike the pressed state. */
+/* Touch feedback: brief dim (no size change, so neighbours never reflow), deliberately unlike the pressed state. */
 .lb-chip:active {
-  transform: scale(0.96);
   background: var(--bg);
+  filter: brightness(0.92);
   color: var(--text);
 }
 
@@ -1975,13 +1976,11 @@ mark.lb-match {
 }
 
 .lb-ach-card[data-open='false'] {
-  opacity: 0.72;
   background: var(--surface);
 }
 
 .lb-ach-card[data-open='false'] .lb-ach-icon {
-  filter: grayscale(1);
-  opacity: 0.48;
+  filter: grayscale(.6);
 }
 
 /* Masked Secret State 1: Locked secret (own or other player) */
@@ -2855,5 +2854,195 @@ mark.lb-match {
   .lb-no-mail-art {
     width: 112px;
     height: 112px;
+  }
+}
+
+/* ==========================================================================
+   Layout stability & touch usability (mobile polish)
+   ========================================================================== */
+
+/* Profile-code error: the slot is always in the DOM, so the message never pushes content down. */
+.lb-field-error--slot {
+  min-height: 1.4em;
+  line-height: 1.4;
+}
+
+/* Scroll containers: do not chain scrolling to the page underneath (iOS rubber-band). */
+.lb-drawer-body,
+.lb-modal-body,
+.lb-modal-backdrop,
+.lb-drawer-backdrop {
+  overscroll-behavior: contain;
+}
+
+/* Drawer header: one flex row, ellipsised nick, same-height Share / close. */
+.lb-drawer-header-actions {
+  align-items: center;
+}
+
+.lb-drawer-header-actions .lb-drawer-share,
+.lb-drawer-header-actions .lb-drawer-close {
+  height: 32px;
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin: 0;
+}
+
+.lb-drawer-title-group {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.lb-drawer-title-group > * {
+  flex: none;
+}
+
+.lb-drawer-title-group > .lb-drawer-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-drawer-title-group > .lb-profile-mode-pill,
+.lb-drawer-title-group > .lb-you-pill {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .lb-drawer-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .lb-drawer-title-group {
+    gap: 6px;
+  }
+
+  .lb-drawer-name {
+    font-size: 15px;
+  }
+
+  /* Drawer stats: an odd last card spans the full row instead of sitting alone beside a hole. */
+  .lb-drawer-kpis > :last-child:nth-child(odd),
+  .lb-score-breakdown > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Drawer tabs: single-row segmented control. */
+  .lb-drawer-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .lb-drawer-filter-pills {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0;
+    width: 100%;
+  }
+
+  .lb-drawer-filter-pills > .lb-chip {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 6px 2px;
+    font-size: 11px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lb-drawer-filter-pills > .lb-chip + .lb-chip {
+    margin-left: -2px;
+  }
+
+  .lb-drawer-filter-pills > .lb-chip::before {
+    display: none;
+  }
+
+  .lb-field-error--slot {
+    min-height: 2.8em;
+  }
+}
+
+/* Very narrow phones: Share collapses to an icon-only button (aria-label stays on the element). */
+@media (max-width: 359px) {
+  .lb-drawer-header-actions {
+    gap: 6px;
+  }
+
+  .lb-drawer-header-actions .lb-drawer-share {
+    font-size: 0;
+    width: 32px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .lb-drawer-header-actions .lb-drawer-share::before {
+    content: '\2197';
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .lb-drawer-filter-pills > .lb-chip {
+    font-size: 10.5px;
+  }
+}
+
+/* Touch devices: 16px form text (no iOS focus-zoom) and >= 40-44px tap targets. */
+@media (pointer: coarse) {
+  .lb-input,
+  .lb-select,
+  .lb-profile-input,
+  .lb-search-input,
+  .lb-sort-select,
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .lb-btn.lb-sort-dir {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .lb-drawer-header-actions .lb-drawer-share,
+  .lb-drawer-header-actions .lb-drawer-close {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .lb-drawer-header-actions .lb-drawer-close {
+    width: 44px;
+  }
+
+  .lb-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
+  }
+
+  .lb-search-clear {
+    width: 40px;
+    height: 40px;
+    right: 0;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 359px) {
+  .lb-drawer-header-actions .lb-drawer-share {
+    width: 44px;
   }
 }

@@ -5,6 +5,11 @@
   position: relative;
 }
 
+/* The plate code pins the tapped card itself; browser scroll anchoring would double-correct. */
+.lb-drawer-body {
+  overflow-anchor: none;
+}
+
 .lb-ach-hit {
   position: absolute;
   inset: 0;

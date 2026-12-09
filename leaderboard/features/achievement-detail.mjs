@@ -139,6 +139,38 @@ function pickGif(list, id) {
   return `${NEURO}${list[hashStr(id) % list.length]}.gif`;
 }
 
+/**
+ * Run a DOM change (collapse/insert plates) and keep `li` at the same on-screen position inside its
+ * scroll container, so the tapped card never jumps when a plate above it collapses.
+ */
+function keepAnchored(li, fn) {
+  const sc = li.isConnected ? li.closest('.lb-drawer-body') : null;
+  if (!sc) {
+    fn();
+    return;
+  }
+  const top0 = li.getBoundingClientRect().top;
+  fn();
+  const d = li.getBoundingClientRect().top - top0;
+  if (Math.abs(d) >= 0.5) sc.scrollTop += d;
+}
+
+/** Scroll the drawer only if the plate is cut off, and only as far as needed (card stays visible). */
+function revealMinimal(li, plate) {
+  const sc = li.closest('.lb-drawer-body');
+  if (!sc || !plate.isConnected) return;
+  const sr = sc.getBoundingClientRect();
+  const pr = plate.getBoundingClientRect();
+  const cr = li.getBoundingClientRect();
+  const pad = 8;
+  let delta = 0;
+  if (pr.bottom > sr.bottom - pad) delta = Math.min(pr.bottom - sr.bottom + pad, cr.top - sr.top - pad);
+  else if (pr.top < sr.top + pad) delta = pr.top - sr.top - pad;
+  if (delta > 0.5 || delta < -0.5) {
+    sc.scrollBy({ top: delta, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+}
+
 function collapse({ focus = false } = {}) {
   if (!active) {
     openKey = null;
@@ -170,7 +202,7 @@ function installEsc() {
 }
 
 function buildPlate(info, s, instant) {
-  const { ach, masked, unlocked, level, pts, rarity, isOwnProfile, lang } = info;
+  const { ach, masked, unlocked, level, pts, rarity, isOwnProfile, lang, condText } = info;
   const tier = rarity?.tier || 'common';
   const pct = rarity ? rarity.pct : 0;
   const count = rarity ? rarity.count : 0;
@@ -182,9 +214,8 @@ function buildPlate(info, s, instant) {
     ? isOwnProfile
       ? s.mysteryOwn
       : s.mysteryOther
-    : lang === 'en' && ach.cond_en
-      ? ach.cond_en
-      : ach.cond || ach.condition;
+    : condText ||
+      (lang === 'en' && ach.cond_en ? ach.cond_en : ach.cond || ach.condition);
 
   let iconNode;
   if (masked) {
@@ -335,7 +366,7 @@ export function bindAchievementDetail(roots, ctx) {
         li.classList.add('lb-ach-card--expandable');
         li.append(button);
 
-        const open = (instant, requested = false) => {
+        const openInner = (instant, requested = false) => {
           if (active) collapse();
           let level = 0;
           if (unlocked && !masked && ach.levels?.length) {
@@ -353,7 +384,18 @@ export function bindAchievementDetail(roots, ctx) {
             pts = 0;
           }
           const plate = buildPlate(
-            { ach, masked, unlocked, level, pts, rarity: rarityMap[id], isOwnProfile, lang },
+            {
+              ach,
+              masked,
+              unlocked,
+              level,
+              pts,
+              rarity: rarityMap[id],
+              isOwnProfile,
+              lang,
+              // Same text the card shows (incl. the level threshold), so plate and card never disagree.
+              condText: masked ? '' : li.querySelector('.lb-ach-cond')?.textContent?.trim() || '',
+            },
             s,
             instant
           );
@@ -367,16 +409,20 @@ export function bindAchievementDetail(roots, ctx) {
           openKey = key;
           if (requested) {
             revealPlate(plate, button);
-          } else if (!instant) {
-            const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-            requestAnimationFrame(() =>
-              plate.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
-            );
+          }
+        };
+
+        const open = (instant, requested = false) => {
+          keepAnchored(li, () => openInner(instant, requested));
+          // Tapped card is pinned in place; only nudge the drawer if the new plate is cut off.
+          if (!instant && !requested && active) {
+            const { plate } = active;
+            requestAnimationFrame(() => revealMinimal(li, plate));
           }
         };
 
         button.addEventListener('click', () => {
-          if (active && active.key === key) collapse();
+          if (active && active.key === key) keepAnchored(li, () => collapse());
           else if (pending && pending.key === key) {
             pending = null;
             open(false, true);

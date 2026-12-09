@@ -127,3 +127,12 @@
 .lb-goal-bar { height: 8px; background: var(--code-bg); border: 2px solid var(--border-strong); }
 .lb-goal-fill { display: block; height: 100%; background: var(--accent-3); }
 .lb-goal-count { font-size: 11px; color: var(--muted); }
+
+/* Bottom CTA: one short line + link to the "How to join" block (steps live only there). */
+.lb-cta-howto-line { margin: 0 0 12px; }
+.lb-cta-howto { color: var(--accent-1); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; display: inline-block; padding: 8px 0; }
+.lb-cta-howto:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Small screens: hero keeps ONE primary button; Gmail / mail-client stay in the join block and the bottom CTA. */
+@media (max-width: 480px) {
+  .lb-hero-actions #lb-hero-gmail, .lb-hero-actions #lb-hero-email { display: none; }
+}
