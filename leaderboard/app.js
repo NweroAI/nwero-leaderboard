@@ -1,7 +1,7 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
-import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209c';
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209d';
 import {
   renderOnboarding,
   initDeepLinks,
@@ -9,14 +9,14 @@ import {
   parseProfileHash,
   revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261209c';
-import { renderNextGoals } from './features/next-goals.mjs?v=20261209c';
+} from './features/onboarding.mjs?v=20261209d';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261209d';
 import {
   buildShowcasePicker,
   buildShowcaseBadge,
   initialShowcase,
   withShowcaseLine,
-} from './features/showcase.mjs?v=20261209c';
+} from './features/showcase.mjs?v=20261209d';
 
 import {
   TOTAL_ACHIEVEMENTS,
@@ -44,12 +44,12 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209c';
+} from './leaderboard-shared.mjs?v=20261209d';
 import {
   bindAchievementDetail,
   resetAchievementDetail,
   requestAchievementPlate,
-} from './features/achievement-detail.mjs?v=20261209c';
+} from './features/achievement-detail.mjs?v=20261209d';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -2317,6 +2317,18 @@ function attachPlayerActivation(node, pidHash) {
   });
 }
 
+const PODIUM_MEDAL = { 1: 'px-emoji-trophy', 2: 'px-emoji-star', 3: 'px-emoji-star' };
+
+function podiumAvatarAch(rec, rarityMap) {
+  // The player's showcase achievement (Neuro pixel art); otherwise their rarest public one.
+  if (rec.sc) {
+    const sc = CATALOG.find((a) => a.id === rec.sc);
+    if (sc && !sc.secret) return { ach: sc, isShowcase: true };
+  }
+  const { visible } = selectHighlightBadges(rec, rarityMap, 1, false);
+  return visible[0] ? { ach: visible[0].ach, isShowcase: false } : null;
+}
+
 function buildPodiumSection(rankedRecords, rarityMap) {
   const tr = t();
   const top3 = rankedRecords.slice(0, 3);
@@ -2328,68 +2340,87 @@ function buildPodiumSection(rankedRecords, rarityMap) {
     const unlockedCount = rec.a.length;
     const pct = Math.round((unlockedCount / TOTAL_ACHIEVEMENTS) * 100);
     const lvTotal = typeof rec.totalLevels === 'number' ? rec.totalLevels : totalLevels(rec.a, rec.lv);
+    const avatar = podiumAvatarAch(rec, rarityMap);
 
-    const nameEl = el('div', { className: 'lb-podium-name', raw: true }, rec.u);
+    const avatarNode = avatar
+      ? el(
+          avatar.isShowcase ? 'button' : 'span',
+          {
+            className: `lb-pod-avatar${avatar.isShowcase ? ' lb-pod-avatar--showcase' : ''}`,
+            ...(avatar.isShowcase
+              ? {
+                  type: 'button',
+                  title: achTitle(avatar.ach),
+                  'aria-label': `${achTitle(avatar.ach)}`,
+                  onClick: (event) => {
+                    event.stopPropagation();
+                    openDrawer(rec.pidHash, event.currentTarget, { push: true });
+                    requestAchievementPlate(rec.pidHash, avatar.ach.id, { showAll: showAllDrawerAchievements });
+                  },
+                  onKeydown: (event) => event.stopPropagation(),
+                }
+              : { 'aria-hidden': 'true' }),
+          },
+          createAchievementSprite(avatar.ach, { size: 64, alt: avatar.isShowcase ? achTitle(avatar.ach) : '' })
+        )
+      : el('span', { className: 'lb-pod-avatar lb-pod-avatar--empty', 'aria-hidden': 'true' }, '?');
 
-    const card = el(
+    const col = el(
       'article',
       {
-        className: `lb-podium-card lb-podium-card--${rank}${isYou ? ' lb-podium-card--you' : ''}`,
+        className: `lb-pod lb-pod--${rank}${isYou ? ' lb-pod--you' : ''}`,
         tabindex: '0',
         role: 'button',
-        dataset: { pid: rec.pidHash, rank: String(rank) },
+        dataset: { pid: rec.pidHash, rank: String(rank), testid: 'lb-podium-card' },
         'aria-label': tr.podiumCardAria(rank, rec.u, formatInt(rec.s)),
       },
+      rank === 1
+        ? el(
+            'span',
+            { className: 'lb-pod-sparkles', 'aria-hidden': 'true' },
+            el('img', { className: 'lb-pixel-art lb-pod-sparkle lb-pod-sparkle--a', src: './assets/icons/px-emoji-sparkles.webp', alt: '', width: 20, height: 20 }),
+            el('img', { className: 'lb-pixel-art lb-pod-sparkle lb-pod-sparkle--b', src: './assets/icons/px-emoji-sparkles.webp', alt: '', width: 14, height: 14 })
+          )
+        : null,
       el(
         'div',
-        { className: 'lb-podium-top' },
+        { className: 'lb-pod-card' },
         el(
           'span',
-          { className: 'lb-podium-rank' },
-          rank === 1 ? el('span', { className: 'lb-podium-crown', 'aria-hidden': 'true' }, '👑') : null,
-          `#${rank}`
+          { className: 'lb-pod-medal', 'aria-hidden': 'true' },
+          el('img', { className: 'lb-pixel-art', src: `./assets/icons/${PODIUM_MEDAL[rank] || 'px-emoji-star'}.webp`, alt: '', width: 32, height: 32 })
         ),
-        isYou ? el('span', { className: 'lb-you-pill' }, tr.youBadge) : null
-      ),
-      el(
-        'div',
-        { className: 'lb-podium-identity' },
-        nameEl,
+        avatarNode,
+        el('div', { className: 'lb-pod-name', raw: true, title: rec.u }, rec.u),
+        isYou ? el('span', { className: 'lb-you-pill lb-pod-you' }, tr.youBadge) : null,
         el(
           'div',
-          { className: 'lb-podium-score-wrap' },
-          el('span', { className: 'lb-podium-score' }, formatInt(rec.s)),
-          el('span', { className: 'lb-podium-score-label' }, 'pts')
-        )
-      ),
-      el(
-        'div',
-        { className: 'lb-podium-completion' },
-        el(
-          'div',
-          { className: 'lb-podium-completion-meta' },
-          el('span', null, `${unlockedCount} / ${TOTAL_ACHIEVEMENTS} (${pct}%)`),
-          el('span', null, tr.levelsShort(lvTotal))
+          { className: 'lb-pod-score' },
+          el('span', { className: 'lb-pod-score-num' }, formatInt(rec.s)),
+          el('span', { className: 'lb-pod-score-label' }, 'pts')
         ),
         el(
           'div',
-          { className: `lb-progress${rank === 1 ? ' lb-progress--gold' : ''}`, 'aria-hidden': 'true' },
-          el('span', { className: 'lb-progress-fill', style: { width: `${pct}%` } })
+          { className: 'lb-pod-details' },
+          el(
+            'div',
+            { className: 'lb-pod-meta' },
+            el('span', null, `${unlockedCount} / ${TOTAL_ACHIEVEMENTS} (${pct}%)`),
+            el('span', null, tr.levelsShort(lvTotal))
+          ),
+          el(
+            'div',
+            { className: `lb-progress lb-pod-progress${rank === 1 ? ' lb-progress--gold' : ''}`, 'aria-hidden': 'true' },
+            el('span', { className: 'lb-progress-fill', style: { width: `${pct}%` } })
+          ),
+          buildBadgeStrip(rec, rarityMap, { extraClass: 'lb-podium-badges lb-pod-badges', limit: 5, iconSize: 20 })
         )
       ),
-      el(
-        'div',
-        { className: 'lb-domain-stats lb-podium-stats' },
-        buildDomainPill('m', '💬', rec.m),
-        buildDomainPill('k', '🎤', rec.k),
-        buildDomainPill('d', '🔥', rec.d),
-        buildDomainPill('p', '🍪', rec.p)
-      ),
-      buildBadgeStrip(rec, rarityMap, { extraClass: 'lb-podium-badges', limit: 5, iconSize: 20 })
+      el('div', { className: 'lb-pod-step', 'aria-hidden': 'true' }, el('span', { className: 'lb-pod-step-num' }, String(rank)))
     );
 
-    attachPlayerActivation(card, rec.pidHash);
-    return card;
+    attachPlayerActivation(col, rec.pidHash);
+    return col;
   });
 
   return el(
@@ -2399,7 +2430,7 @@ function buildPodiumSection(rankedRecords, rarityMap) {
       'aria-label': tr.podiumAria,
       dataset: { testid: 'lb-podium' },
     },
-    el('div', { className: `lb-podium lb-podium--count-${top3.length}` }, ...cards)
+    el('div', { className: `lb-podium2 lb-podium2--count-${top3.length}` }, ...cards)
   );
 }
 
