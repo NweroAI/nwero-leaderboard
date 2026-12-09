@@ -1,7 +1,7 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
-import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209d';
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209e';
 import {
   renderOnboarding,
   initDeepLinks,
@@ -9,14 +9,14 @@ import {
   parseProfileHash,
   revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261209d';
-import { renderNextGoals } from './features/next-goals.mjs?v=20261209d';
+} from './features/onboarding.mjs?v=20261209e';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261209e';
 import {
   buildShowcasePicker,
   buildShowcaseBadge,
   initialShowcase,
   withShowcaseLine,
-} from './features/showcase.mjs?v=20261209d';
+} from './features/showcase.mjs?v=20261209e';
 
 import {
   TOTAL_ACHIEVEMENTS,
@@ -44,12 +44,12 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209d';
+} from './leaderboard-shared.mjs?v=20261209e';
 import {
   bindAchievementDetail,
   resetAchievementDetail,
   requestAchievementPlate,
-} from './features/achievement-detail.mjs?v=20261209d';
+} from './features/achievement-detail.mjs?v=20261209e';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -1110,6 +1110,8 @@ function renderProfileCard() {
           e.target.dataset.invalid = 'false';
           const errEl = slot.querySelector('[data-testid="lb-profile-error"]');
           if (errEl) errEl.textContent = '';
+          const noticeEl = slot.querySelector('.lb-profile-notice');
+          if (noticeEl) noticeEl.dataset.state = 'info';
         }
       },
     });
@@ -1135,15 +1137,24 @@ function renderProfileCard() {
       )
     );
 
-    // Always present with a reserved height, so showing/clearing the message never shifts the page.
-    const errorNode = el(
+    // One notice box: the privacy note and the error share the same grid cell, so showing or
+    // clearing an error swaps the text in place — no empty gap and no page shift.
+    const noticeNode = el(
       'div',
       {
-        className: 'lb-field-error lb-field-error--slot',
-        role: 'alert',
-        dataset: { testid: 'lb-profile-error' },
+        className: 'lb-profile-notice lb-profile-privacy',
+        dataset: { state: state.profileError ? 'error' : 'info', testid: 'lb-profile-privacy' },
       },
-      state.profileError || ''
+      el('span', { className: 'lb-profile-notice-info' }, tr.profilePrivacyNote),
+      el(
+        'span',
+        {
+          className: 'lb-field-error lb-profile-notice-error',
+          role: 'alert',
+          dataset: { testid: 'lb-profile-error' },
+        },
+        state.profileError || ''
+      )
     );
 
     const card = el(
@@ -1165,12 +1176,7 @@ function renderProfileCard() {
         el('span', { className: 'lb-profile-badge' }, tr.profileBadge)
       ),
       formEl,
-      errorNode,
-      el(
-        'div',
-        { className: 'lb-profile-privacy', dataset: { testid: 'lb-profile-privacy' } },
-        tr.profilePrivacyNote
-      )
+      noticeNode
     );
 
     slot.replaceChildren(card);

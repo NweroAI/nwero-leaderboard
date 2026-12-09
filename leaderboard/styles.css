@@ -784,6 +784,32 @@ mark.lb-match {
   box-shadow: inset 3px 0 0 var(--accent-4);
 }
 
+/* Privacy note and code error share one box (same grid cell) — no gap, no layout shift. */
+.lb-profile-notice {
+  display: grid;
+  align-items: center;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.lb-profile-notice > span {
+  grid-area: 1 / 1;
+}
+
+.lb-profile-notice[data-state='info'] .lb-profile-notice-error,
+.lb-profile-notice[data-state='error'] .lb-profile-notice-info {
+  visibility: hidden;
+}
+
+.lb-profile-notice[data-state='error'] {
+  background: var(--danger-soft);
+  border-color: var(--danger-soft);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.lb-profile-notice-error::before {
+  content: '⚠ ';
+}
+
 .lb-profile-identity {
   display: flex;
   align-items: center;
