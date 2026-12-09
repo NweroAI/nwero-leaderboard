@@ -9,6 +9,8 @@
  * entry (name, quote, icon) of a masked secret is never read.
  */
 
+import { computeNextGoals } from './next-goals.mjs?v=20261209j';
+
 const STR = {
   ru: {
     mysteryName: 'Секретная ачивка',
@@ -16,6 +18,8 @@ const STR = {
     mysteryOther: 'Секреты других игроков скрыты, даже открытые.',
     unlocked: 'Открыта',
     locked: 'Закрыта',
+    notYet: 'Ещё не открыта',
+    notYetLeft: (n) => `Ещё не открыта — осталось ${n}`,
     points: 'Очки',
     levels: 'Уровни',
     level: 'Уровень',
@@ -33,6 +37,8 @@ const STR = {
     mysteryOther: "Other players' secrets stay hidden, even unlocked ones.",
     unlocked: 'Unlocked',
     locked: 'Locked',
+    notYet: 'Not unlocked yet',
+    notYetLeft: (n) => `Not unlocked yet — ${n} to go`,
     points: 'Points',
     levels: 'Levels',
     level: 'Level',
@@ -201,8 +207,16 @@ function installEsc() {
   );
 }
 
+function goalRemaining(rec, isOwnProfile, id) {
+  try {
+    return computeNextGoals(rec, { isOwnProfile, limit: 999 }).find((g) => g.id === id)?.remaining || 0;
+  } catch {
+    return 0;
+  }
+}
+
 function buildPlate(info, s, instant) {
-  const { ach, masked, unlocked, level, pts, rarity, isOwnProfile, lang, condText } = info;
+  const { ach, masked, unlocked, level, pts, rarity, isOwnProfile, lang, condText, remaining } = info;
   const tier = rarity?.tier || 'common';
   const pct = rarity ? rarity.pct : 0;
   const count = rarity ? rarity.count : 0;
@@ -319,6 +333,9 @@ function buildPlate(info, s, instant) {
         h('h4', { className: 'lb-ach-plate-name' }, name),
         h('div', { className: 'lb-ach-plate-badges' }, ...badges),
         h('p', { className: 'lb-ach-plate-cond' }, cond),
+        !masked && !unlocked
+          ? h('p', { className: 'lb-ach-plate-notyet' }, remaining > 0 ? s.notYetLeft(remaining) : s.notYet)
+          : null,
         !masked && ach.quote && lang !== 'en' ? h('blockquote', { className: 'lb-ach-plate-quote' }, ach.quote) : null, // quotes exist only in Russian
         stats,
         levelsNode
@@ -393,6 +410,7 @@ export function bindAchievementDetail(roots, ctx) {
               rarity: rarityMap[id],
               isOwnProfile,
               lang,
+              remaining: unlocked || masked ? 0 : goalRemaining(rec, isOwnProfile, id),
               // Same text the card shows (incl. the level threshold), so plate and card never disagree.
               condText: masked ? '' : li.querySelector('.lb-ach-cond')?.textContent?.trim() || '',
             },

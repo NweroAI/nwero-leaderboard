@@ -1,7 +1,7 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
-import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209i';
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209j';
 import {
   renderOnboarding,
   initDeepLinks,
@@ -9,15 +9,15 @@ import {
   parseProfileHash,
   revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261209i';
-import { renderNextGoals } from './features/next-goals.mjs?v=20261209i';
-import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261209i';
+} from './features/onboarding.mjs?v=20261209j';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261209j';
+import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261209j';
 import {
   buildShowcasePicker,
   buildShowcaseBadge,
   initialShowcase,
   withShowcaseLine,
-} from './features/showcase.mjs?v=20261209i';
+} from './features/showcase.mjs?v=20261209j';
 
 import {
   TOTAL_ACHIEVEMENTS,
@@ -45,12 +45,12 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209i';
+} from './leaderboard-shared.mjs?v=20261209j';
 import {
   bindAchievementDetail,
   resetAchievementDetail,
   requestAchievementPlate,
-} from './features/achievement-detail.mjs?v=20261209i';
+} from './features/achievement-detail.mjs?v=20261209j';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
@@ -3538,7 +3538,12 @@ function renderDrawer() {
         el('span', { className: 'lb-domain-pill lb-domain-pill--d' }, tr.drawerDomains.d(formatInt(rec.d))),
         el('span', { className: 'lb-domain-pill lb-domain-pill--p' }, tr.drawerDomains.p(formatInt(rec.p)))
       ),
-      renderNextGoals(rec, { lang: state.lang, isOwnProfile, titleOf: achTitle }),
+      renderNextGoals(rec, {
+        lang: state.lang,
+        isOwnProfile,
+        titleOf: achTitle,
+        onOpen: (achId) => requestAchievementPlate(rec.pidHash, achId, { showAll: showAllDrawerAchievements }),
+      }),
       el(
         'div',
         { className: 'lb-drawer-controls' },

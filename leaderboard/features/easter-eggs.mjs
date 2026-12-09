@@ -1,7 +1,7 @@
 // Easter eggs: subtle Neuro cameos. Self-contained, lazy (GIF <img> is created only when an egg fires).
 const GIF_DIR = './assets/neuro/';
 const STORE_KEY = 'lb.eggs.found';
-const EGG_IDS = ['konami', 'poke', 'search', 'idle'];
+const EGG_IDS = ['konami', 'poke', 'search', 'idle', 'cookie'];
 
 const STR = {
   ru: {
@@ -23,6 +23,11 @@ const STR = {
     ownProud: (p) => `Уже ${p}% — просто отлично! ✨`,
     ownMid: (p) => `${p}% — хороший ход, так держать!`,
     ownLow: 'Отличное начало! Всё ещё впереди 💪',
+    cookie: 'Ням-ням! Спасибо за печеньки! 🍪',
+    cookieMore: ['Ещё печеньки?! Ты лучший! 🍪', 'Хрум-хрум… Я больше не могу… Ладно, ещё одну 🍪'],
+    hintBtn: 'Подсказка к секретному коду',
+    hintKeys: 'Секретный код: ↑ ↑ ↓ ↓ ← → ← → B A',
+    hintTouch: 'Секретный код: свайпни по заголовку ↑ ↑ ↓ ↓ ← → ← → и тапни 2 раза',
   },
   en: {
     konami: 'Konami code! +30 lives 🎮',
@@ -43,6 +48,11 @@ const STR = {
     ownProud: (p) => `${p}% already, amazing! ✨`,
     ownMid: (p) => `${p}%, nice progress, keep going!`,
     ownLow: 'A great start! Plenty ahead 💪',
+    cookie: 'Nom nom! Thanks for the cookies! 🍪',
+    cookieMore: ['More cookies?! You are the best! 🍪', 'Crunch crunch… I cannot… okay, one more 🍪'],
+    hintBtn: 'Secret code hint',
+    hintKeys: 'Secret code: ↑ ↑ ↓ ↓ ← → ← → B A',
+    hintTouch: 'Secret code: swipe ↑ ↑ ↓ ↓ ← → ← → on the title, then tap twice',
   },
 };
 
@@ -447,6 +457,98 @@ export function initEasterEggs({ getLang = () => 'ru' } = {}) {
     show({ gif, text, side: 'own', ms: 4500 });
     if (rank === 1 || pct >= 80) burst();
   }
+
+  // 5. Cookies for Neuro: tap the 🍪 stat in a profile (drawer or own card) 5 times quickly -> cookie rain
+  let cookieTaps = 0;
+  let cookieTimer = 0;
+  let rainNode = null;
+  let rainTimer = 0;
+  function cookieRain() {
+    clearTimeout(rainTimer);
+    rainNode?.remove();
+    rainNode = null;
+    if (reduced()) return;
+    const layer = document.createElement('div');
+    layer.className = 'lb-cookie-rain';
+    layer.setAttribute('aria-hidden', 'true');
+    const n = window.innerWidth < 500 ? 18 : 30;
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('img');
+      c.src = `${GIF_DIR}px-cookie.svg`;
+      c.alt = '';
+      const size = 20 + Math.round(Math.random() * 3) * 6;
+      c.style.left = `${Math.random() * 100}%`;
+      c.style.width = c.style.height = `${size}px`;
+      c.style.setProperty('--dur', `${1600 + Math.random() * 1200}ms`);
+      c.style.setProperty('--rot', `${(Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 360)}deg`);
+      c.style.setProperty('--drift', `${(Math.random() - 0.5) * 80}px`);
+      c.style.animationDelay = `${Math.random() * 700}ms`;
+      layer.appendChild(c);
+    }
+    document.body.appendChild(layer);
+    rainNode = layer;
+    rainTimer = setTimeout(() => {
+      layer.remove();
+      if (rainNode === layer) rainNode = null;
+    }, 3800);
+  }
+  function cookiePop(pill) {
+    if (reduced()) return;
+    const r = pill.getBoundingClientRect();
+    const f = document.createElement('span');
+    f.className = 'lb-cookie-pop';
+    f.setAttribute('aria-hidden', 'true');
+    f.textContent = '+1 🍪';
+    f.style.left = `${r.left + r.width / 2}px`;
+    f.style.top = `${r.top}px`;
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 700);
+  }
+  document.addEventListener('click', (e) => {
+    const pill = e.target.closest?.('.lb-domain-pill--p');
+    if (!pill || pill.closest('.lb-row') || !pill.closest('#lb-drawer-root, #lb-profile-slot')) return;
+    cookiePop(pill);
+    clearTimeout(cookieTimer);
+    cookieTimer = setTimeout(() => (cookieTaps = 0), 2500);
+    cookieTaps += 1;
+    if (cookieTaps < 5) return;
+    cookieTaps = 0;
+    if (!fireOk('cookie')) return;
+    cookieRain();
+    show({ gif: 'emo-happy', text: pickLine('cookie'), id: 'cookie', side: 'left', ms: 4500 });
+  });
+
+  // Konami hint: a tiny 🎮 in the footer; tapping it reveals the code (doesn't spoil it unasked).
+  function mountKonamiHint() {
+    const footer = document.querySelector('.lb-footer');
+    if (!footer || footer.querySelector('.lb-konami-hint')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'lb-konami-hint';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lb-konami-hint-btn';
+    btn.textContent = '🎮';
+    const text = document.createElement('span');
+    text.className = 'lb-konami-hint-text';
+    text.setAttribute('aria-live', 'polite');
+    const label = () => {
+      btn.setAttribute('aria-label', S().hintBtn);
+      btn.title = S().hintBtn;
+      if (wrap.classList.contains('is-open')) text.textContent = isTouchDevice() ? S().hintTouch : S().hintKeys;
+    };
+    btn.addEventListener('click', () => {
+      wrap.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', wrap.classList.contains('is-open') ? 'true' : 'false');
+      text.textContent = wrap.classList.contains('is-open') ? (isTouchDevice() ? S().hintTouch : S().hintKeys) : '';
+    });
+    btn.setAttribute('aria-expanded', 'false');
+    wrap.append(btn, text);
+    footer.appendChild(wrap);
+    label();
+    new MutationObserver(label).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountKonamiHint, { once: true });
+  else mountKonamiHint();
 
   return { onOwnProfileOpened, show };
 }

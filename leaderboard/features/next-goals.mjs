@@ -1,7 +1,7 @@
 // "Next goals" — locked achievements / next levels closest to completion.
 // Pure logic (computeNextGoals) + small DOM renderer (renderNextGoals). Owns its RU/EN strings.
 
-import { CATALOG } from '../leaderboard-shared.mjs?v=20261209i';
+import { CATALOG } from '../leaderboard-shared.mjs?v=20261209j';
 
 // Which record counter drives which multi-level achievement (see core leaderboard_codec.validate_payload).
 const STAT_BY_ACH = Object.freeze({ a01: 'k', a02: 'm', a12: 'd' });
@@ -13,12 +13,14 @@ const STRINGS = {
     left: (n) => `осталось ${n}`,
     level: (n) => `уровень ${n}`,
     aria: (name, cur, target) => `${name}: ${cur} из ${target}`,
+    open: (name) => `Открыть ачивку «${name}»`,
   },
   en: {
     title: 'Next goals',
     left: (n) => `${n} to go`,
     level: (n) => `level ${n}`,
     aria: (name, cur, target) => `${name}: ${cur} of ${target}`,
+    open: (name) => `Open achievement “${name}”`,
   },
 };
 
@@ -77,7 +79,7 @@ export function computeNextGoals(rec, { isOwnProfile = false, limit = 3, catalog
  * @param {object} rec
  * @param {{lang?:'ru'|'en', isOwnProfile?:boolean, titleOf?:(ach:object)=>string, iconBase?:string}} [opts]
  */
-export function renderNextGoals(rec, { lang = 'ru', isOwnProfile = false, titleOf, iconBase = './assets/icons' } = {}) {
+export function renderNextGoals(rec, { lang = 'ru', isOwnProfile = false, titleOf, onOpen, iconBase = './assets/icons' } = {}) {
   const goals = computeNextGoals(rec, { isOwnProfile });
   if (goals.length === 0) return null;
   const tr = STRINGS[lang === 'en' ? 'en' : 'ru'];
@@ -98,7 +100,12 @@ export function renderNextGoals(rec, { lang = 'ru', isOwnProfile = false, titleO
   for (const g of goals) {
     const ach = byId.get(g.id);
     const name = titleOf ? titleOf(ach) : lang === 'en' && ach.name_en ? ach.name_en : ach.name;
-    const li = mk('li', 'lb-goal');
+    const li = mk('li', 'lb-goal-item');
+    const row = mk('button', 'lb-goal');
+    row.type = 'button';
+    row.dataset.achId = g.id;
+    row.setAttribute('aria-label', `${tr.open(name)}, ${tr.left(g.remaining)}`);
+    if (typeof onOpen === 'function') row.addEventListener('click', () => onOpen(g.id, g));
     const icon = document.createElement('img');
     icon.className = 'lb-goal-icon';
     icon.src = `${iconBase}/px-ach-${g.id}.webp`;
@@ -121,7 +128,8 @@ export function renderNextGoals(rec, { lang = 'ru', isOwnProfile = false, titleO
     fill.style.width = `${Math.max(2, Math.min(100, Math.round(g.ratio * 100)))}%`;
     bar.appendChild(fill);
     body.append(head, bar, mk('span', 'lb-goal-count', `${g.current} / ${g.target}`));
-    li.append(icon, body);
+    row.append(icon, body);
+    li.appendChild(row);
     list.appendChild(li);
   }
   section.appendChild(list);
