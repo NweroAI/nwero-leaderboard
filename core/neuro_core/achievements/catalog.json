@@ -391,14 +391,14 @@
    "group": "Музыка",
    "name": "Эстет",
    "proposed_name": "Эстет",
-   "condition": "Попробовать все 12 сцен мини-проигрывателя",
+   "condition": "Попробовать все 15 сцен мини-проигрывателя",
    "levels": [],
-   "quote": "Двенадцать сцен — целый световой концерт на рабочем столе. Ты знаешь толк в красоте.",
+   "quote": "Пятнадцать сцен — целый световой концерт на рабочем столе. Ты знаешь толк в красоте.",
    "secret": false,
    "signal": "player_all_styles",
-   "about_en": "tried all twelve scenes of the mini-player",
+   "about_en": "tried all fifteen scenes of the mini-player",
    "react": true,
-   "goal": 12,
+   "goal": 15,
    "glyph": "🎨"
   },
   {
