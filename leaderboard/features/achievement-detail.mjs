@@ -9,7 +9,7 @@
  * entry (name, quote, icon) of a masked secret is never read.
  */
 
-import { computeNextGoals } from './next-goals.mjs?v=20261209j';
+import { computeNextGoals } from './next-goals.mjs?v=20261211a';
 
 const STR = {
   ru: {

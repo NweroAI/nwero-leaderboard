@@ -1,7 +1,7 @@
 // Neuro Achievements Leaderboard — Standalone GitHub Pages Interactive Frontend
 // Pure ES module, zero external runtime dependencies, strict DOM text-node rendering.
 
-import { initEasterEggs } from './features/easter-eggs.mjs?v=20261209j';
+import { initEasterEggs } from './features/easter-eggs.mjs?v=20261211a';
 import {
   renderOnboarding,
   initDeepLinks,
@@ -9,15 +9,15 @@ import {
   parseProfileHash,
   revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261209j';
-import { renderNextGoals } from './features/next-goals.mjs?v=20261209j';
-import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261209j';
+} from './features/onboarding.mjs?v=20261211a';
+import { renderNextGoals } from './features/next-goals.mjs?v=20261211a';
+import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261211a';
 import {
   buildShowcasePicker,
   buildShowcaseBadge,
   initialShowcase,
   withShowcaseLine,
-} from './features/showcase.mjs?v=20261209j';
+} from './features/showcase.mjs?v=20261211a';
 
 import {
   TOTAL_ACHIEVEMENTS,
@@ -45,12 +45,12 @@ import {
   verifyDevPasswordHash,
   encodeAdminCommandToken,
   normalizeDevPassword,
-} from './leaderboard-shared.mjs?v=20261209j';
+} from './leaderboard-shared.mjs?v=20261211a';
 import {
   bindAchievementDetail,
   resetAchievementDetail,
   requestAchievementPlate,
-} from './features/achievement-detail.mjs?v=20261209j';
+} from './features/achievement-detail.mjs?v=20261211a';
 
 const GITHUB_SUBMIT_URL = 'https://github.com/NweroAI/nwero-leaderboard/issues/new?template=leaderboard.yml';
 const GMAIL_SUBMIT_URL =
