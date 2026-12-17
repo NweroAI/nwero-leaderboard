@@ -14,9 +14,9 @@ const STR = {
     steps: [
       'Откройте <b>Настройки → Лидерборд</b> в приложении Neuro и укажите никнейм.',
       'Нажмите <b>«Сгенерировать и скопировать код»</b>. Код одноразовый.',
-      `Отправьте код через <b>GitHub Issue</b> или на <code>${MAIL}</code>. Аккаунт не нужен.`,
+      `Для <b>GitHub Issue</b> нужен вход в GitHub. Без аккаунта GitHub отправьте код на <code>${MAIL}</code>.`,
     ],
-    github: 'Отправить через GitHub',
+    github: 'Через GitHub (нужен вход)',
     email: 'Отправить по почте',
     share: 'Поделиться',
     shareAria: 'Поделиться ссылкой на профиль',
@@ -29,9 +29,9 @@ const STR = {
     steps: [
       'Open <b>Settings → Leaderboard</b> in the Neuro app and set a nickname.',
       'Press <b>"Generate and copy code"</b>. The code is single-use.',
-      `Send the code via a <b>GitHub Issue</b> or to <code>${MAIL}</code>. No account needed.`,
+      `Sign in to submit a <b>GitHub Issue</b>, or email the code to <code>${MAIL}</code> without a GitHub account.`,
     ],
-    github: 'Send via GitHub',
+    github: 'Via GitHub (sign-in required)',
     email: 'Send by email',
     share: 'Share',
     shareAria: 'Share a link to this profile',
@@ -62,7 +62,7 @@ function storageSet(key, value) {
 // ---------------------------------------------------------------- how to join
 let joinOpen = null; // decided on the first render; kept across re-renders (language switch)
 
-export function renderOnboarding(lang) {
+export function renderOnboarding(lang, onEmailClick) {
   const slot = document.getElementById('lb-onboarding-slot');
   if (!slot) return;
   if (joinOpen === null) {
@@ -126,6 +126,7 @@ export function renderOnboarding(lang) {
   mail.className = 'lb-btn lb-btn--ghost lb-btn--sm';
   mail.href = MAIL_URL;
   mail.textContent = tr.email;
+  if (onEmailClick) mail.addEventListener('click', onEmailClick);
   actions.append(gh, mail);
   body.append(ol, actions);
 

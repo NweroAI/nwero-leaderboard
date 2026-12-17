@@ -9,7 +9,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: leaderboard-update
+  group: leaderboard-issue-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:

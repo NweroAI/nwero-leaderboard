@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 from typing import Any, Callable, Protocol, Sequence
 import urllib.error
 import urllib.request
@@ -84,7 +85,7 @@ class GitHubClient:
         method: str,
         endpoint: str,
         payload: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+    ) -> Any:
         url = f"{self._api_base}/repos/{self._repository}{endpoint}"
         headers = {
             "Accept": "application/vnd.github+json",
@@ -113,6 +114,16 @@ class GitHubClient:
     def post_comment(self, issue_number: int, body: str) -> dict[str, Any]:
         if issue_number <= 0:
             raise ValueError("issue_number must be positive")
+        # A rerun after a successful POST but failed close must not post the same reply again.
+        page = 1
+        while True:
+            comments = self._request_json("GET", f"/issues/{issue_number}/comments?per_page=100&page={page}")
+            for item in comments:
+                if (item.get("user") or {}).get("login") == "github-actions[bot]" and item.get("body") == body:
+                    return item
+            if len(comments) < 100:
+                break
+            page += 1
         return self._request_json("POST", f"/issues/{issue_number}/comments", {"body": body})
 
     def close_issue(self, issue_number: int, *, state_reason: str) -> dict[str, Any]:
@@ -127,8 +138,8 @@ class GitHubClient:
         )
 
 
-class GitCommitter:
-    """Atomic Git committer using `subprocess.run` argument lists (zero shell interpolation)."""
+class _GitCommands:
+    """Git operations scoped to a specific disposable checkout."""
 
     def __init__(
         self,
@@ -150,27 +161,45 @@ class GitCommitter:
             text=True,
         )
 
-    def commit_and_push(self, paths: Sequence[Path], message: str) -> None:
-        rel_paths = [Path(p).resolve().relative_to(self._repo_root).as_posix() for p in paths]
-        self._git(["add", "--", *rel_paths])
-        self._git(["commit", "-m", message])
 
-        for attempt in range(1, self._max_push_attempts + 1):
-            try:
-                self._git(["pull", "--rebase"])
-            except subprocess.CalledProcessError:
+class GitCommitter(_GitCommands):
+    def from_fresh_main(self, operation):
+        """Apply a transaction in a disposable checkout. Never rebase precomputed JSON."""
+        for attempt in range(self._max_push_attempts):
+            self._git(["fetch", "--no-tags", "origin", "refs/heads/main"])
+            base = self._git(["rev-parse", "FETCH_HEAD"]).stdout.strip()
+            with tempfile.TemporaryDirectory(prefix="nwero-submission-") as tmp:
+                work = Path(tmp) / "tx"
+                self._git(["worktree", "add", "--detach", str(work), base])
                 try:
-                    self._git(["rebase", "--abort"])
-                except subprocess.CalledProcessError:
-                    pass
-                raise
+                    writer = _SnapshotWriter(work, runner=self._runner)
+                    return operation(work, writer)
+                except _PushFailed:
+                    # An authentication/network error with an unchanged tip is not a race.
+                    self._git(["fetch", "--no-tags", "origin", "refs/heads/main"])
+                    tip = self._git(["rev-parse", "FETCH_HEAD"]).stdout.strip()
+                    if base == tip or attempt + 1 == self._max_push_attempts:
+                        raise
+                    LOGGER.info("Remote main advanced; rebuilding the complete transaction")
+                finally:
+                    self._git(["worktree", "remove", "--force", str(work)])
+        raise RuntimeError("Git transaction retry budget exhausted")
 
-            try:
-                self._git(["push"])
-                return
-            except subprocess.CalledProcessError:
-                if attempt >= self._max_push_attempts:
-                    raise
+
+class _PushFailed(RuntimeError):
+    pass
+
+
+class _SnapshotWriter(_GitCommands):
+    def commit_and_push(self, paths: Sequence[Path], message: str) -> None:
+        rel = [Path(p).resolve().relative_to(self._repo_root).as_posix() for p in paths]
+        self._git(["add", "--", *rel])
+        self._git(["commit", "-m", message])
+        try:
+            # Fast-forward only. A race is resolved by reevaluating the submission, never by force.
+            self._git(["push", "origin", "HEAD:refs/heads/main"])
+        except subprocess.CalledProcessError as exc:
+            raise _PushFailed("Could not publish the leaderboard update") from exc
 
 
 @dataclasses.dataclass(frozen=True)
@@ -376,6 +405,18 @@ def _check_existing_player_policy(
     return True, "ok", "", ""
 
 
+def _record_acceptance(path, paths, writer, commit_message, client, number, body, result):
+    # Only the reply's already-public leaderboard fields. Never store a code, a raw pid,
+    # email body, address, subject or Message-ID in the public repository.
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"body": body, "result": dataclasses.asdict(result)},
+                               ensure_ascii=False) + "\n", encoding="utf-8")
+    writer.commit_and_push([*paths, path], commit_message)
+    client.post_comment(number, body)
+    client.close_issue(number, state_reason="completed")
+    return result
+
+
 def process_submission(
     *,
     issue_number: int,
@@ -383,15 +424,25 @@ def process_submission(
     secret: str,
     admin_password: str = "",
     github_client: GitHubClientProtocol,
-    git_committer: GitCommitterProtocol,
+    git_committer: GitCommitterProtocol | GitCommitter,
     repo_root: Path = REPO_ROOT,
     codec: Any | None = None,
     live_url: str = LIVE_LEADERBOARD_URL,
     now_fn: Callable[[], str] = _utc_now_iso,
+    mail_receipt: str | None = None,
 ) -> SubmissionResult:
     """Validate and process one GitHub Issue leaderboard submission end-to-end."""
+    if isinstance(git_committer, GitCommitter):
+        return git_committer.from_fresh_main(lambda work, writer: process_submission(
+            issue_number=issue_number, issue_body=issue_body, secret=secret, admin_password=admin_password,
+            github_client=github_client, git_committer=writer, repo_root=work, codec=codec,
+            live_url=live_url, now_fn=now_fn, mail_receipt=mail_receipt))
     active_codec = codec or load_leaderboard_codec()
     root = Path(repo_root).resolve()
+    if mail_receipt is not None and not re.fullmatch(r"[0-9a-f]{64}", mail_receipt):
+        raise ValueError("Bad internal receipt identifier")
+    receipt = root / ".leaderboard-state" / ("mail-" + mail_receipt if mail_receipt else f"issue-{int(issue_number)}")
+
     leaderboard_dir = root / "leaderboard"
     leaderboard_path = leaderboard_dir / "leaderboard.json"
     used_codes_path = leaderboard_dir / "used_codes.json"
@@ -403,6 +454,12 @@ def process_submission(
     if issue.get("state") != "open":
         LOGGER.info("Issue #%d state is %r (not 'open'); returning early.", issue_number, issue.get("state"))
         return SubmissionResult(accepted=False, reason="issue_not_open", skipped_closed=True)
+
+    if receipt.exists():
+        prior = json.loads(receipt.read_text(encoding="utf-8"))
+        github_client.post_comment(issue_number, prior["body"])
+        github_client.close_issue(issue_number, state_reason="completed")
+        return SubmissionResult(**prior["result"])
 
     if not isinstance(issue_body, str) or len(issue_body) > active_codec.MAX_ISSUE_BODY_CHARS:
         return _reject_issue(
@@ -435,6 +492,7 @@ def process_submission(
         return _process_admin_command(
             issue_number=issue_number,
             code=code,
+            receipt=receipt,
             admin_password=admin_password,
             github_client=github_client,
             git_committer=git_committer,
@@ -574,8 +632,6 @@ def process_submission(
 
     action_word = "update" if matched_existing is not None else "add"
     commit_msg = f"leaderboard: {action_word} {payload['u']} ({payload['s']} pts, #{rank})"
-    git_committer.commit_and_push([leaderboard_path, used_codes_path, markdown_path], commit_msg)
-
     safe_nick = escape_markdown_cell(payload["u"])
     unlocked_count = len(payload["a"])
     tier_total = active_codec.total_levels(payload["a"], payload["lv"])
@@ -594,11 +650,7 @@ def process_submission(
             "\n_Отображаемая ачивка не применена: нужна открытая обычная (не секретная) ачивка. / "
             "Showcase achievement ignored: it must be an unlocked, non-secret achievement._\n"
         )
-    github_client.post_comment(issue_number, success_comment)
-    github_client.close_issue(issue_number, state_reason="completed")
-
-    LOGGER.info("Accepted leaderboard submission for rank #%d (%d pts).", rank, payload["s"])
-    return SubmissionResult(
+    result = SubmissionResult(
         accepted=True,
         reason="accepted",
         rank=rank,
@@ -607,12 +659,15 @@ def process_submission(
         score=payload["s"],
         unlocked_count=unlocked_count,
     )
+    return _record_acceptance(receipt, [leaderboard_path, used_codes_path, markdown_path],
+                              git_committer, commit_msg, github_client, issue_number, success_comment, result)
 
 
 def _process_admin_command(
     *,
     issue_number: int,
     code: str,
+    receipt: Path,
     admin_password: str,
     github_client: GitHubClientProtocol,
     git_committer: GitCommitterProtocol,
@@ -737,17 +792,15 @@ def _process_admin_command(
     )
     markdown_path.write_text(markdown_text, encoding="utf-8")
 
-    git_committer.commit_and_push([leaderboard_path, used_codes_path, markdown_path], commit_msg)
-    github_client.post_comment(issue_number, comment)
-    github_client.close_issue(issue_number, state_reason="completed")
-
-    return SubmissionResult(
+    result = SubmissionResult(
         accepted=True,
         reason=f"admin_{op}",
         rank=result_rank,
         pid_hash=pid_hash,
         nickname=result_nick,
     )
+    return _record_acceptance(receipt, [leaderboard_path, used_codes_path, markdown_path],
+                              git_committer, commit_msg, github_client, issue_number, comment, result)
 
 
 def main() -> int:
