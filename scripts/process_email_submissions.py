@@ -24,9 +24,10 @@ from __future__ import annotations
 import dataclasses
 from datetime import datetime, timedelta, timezone
 import email
+import hashlib
 from email.message import EmailMessage, Message
-from email.policy import default as default_policy
-from email.utils import getaddresses, make_msgid, parseaddr
+from email.policy import default as default_policy, SMTP
+from email.utils import getaddresses, parseaddr
 from html.parser import HTMLParser
 import imaplib
 import logging
@@ -46,6 +47,8 @@ LOGGER = logging.getLogger("nwero.leaderboard.email")
 
 DEFAULT_ADDRESS = "achievementsnwero@gmail.com"
 PROCESSED_LABEL = "leaderboard-processed"
+PENDING_LABEL = "leaderboard-pending-reply"
+OUTBOX = "Neuro-Leaderboard-Outbox"
 MAX_MESSAGES_PER_RUN = 200
 MAX_BODY_CHARS = 60000
 
@@ -211,6 +214,18 @@ class IncomingMail:
     mailbox: str
     uid: bytes
     message: Message
+    provider_id: bytes = b""
+
+    def key(self) -> str:
+        # Gmail assigns the message ID; never identify a sender by a user-supplied header alone.
+        if self.provider_id:
+            identity = b"gm:" + self.provider_id + b":" + self.message_id.encode("utf-8")
+        else:
+            identity = b"imap:" + self.mailbox.encode() + b":" + self.uid + b":" + self.message.as_bytes()
+        return hashlib.sha256(b"neuro-mail-v1:" + identity).hexdigest()
+
+    def reply_id(self) -> str:
+        return f"<neuro-reply-{self.key()}@nwero.invalid>"
 
     @property
     def subject(self) -> str:
@@ -260,7 +275,7 @@ class GmailMailbox:
             LOGGER.warning("Cannot open mailbox %s", mailbox)
             return []
         if self.gmail:
-            query = f"newer_than:{int(lookback_days)}d -label:{PROCESSED_LABEL}"
+            query = f"-label:{PROCESSED_LABEL} {{newer_than:{int(lookback_days)}d label:{PENDING_LABEL}}}"
             typ, data = self.imap.uid("SEARCH", "X-GM-RAW", _quote(query))
         else:
             since = (datetime.now(timezone.utc) - timedelta(days=lookback_days)).strftime("%d-%b-%Y")
@@ -270,22 +285,91 @@ class GmailMailbox:
         uids = data[0].split()[-MAX_MESSAGES_PER_RUN:]
         result: list[IncomingMail] = []
         for uid in uids:
-            typ, msg_data = self.imap.uid("FETCH", uid, "(BODY.PEEK[])")
+            typ, msg_data = self.imap.uid("FETCH", uid, "(X-GM-MSGID BODY.PEEK[])" if self.gmail else "(BODY.PEEK[])")
             if typ != "OK" or not msg_data:
                 continue
             raw = next((item[1] for item in msg_data if isinstance(item, tuple) and len(item) > 1), None)
             if not raw:
                 continue
-            result.append(IncomingMail(mailbox, uid, email.message_from_bytes(raw, policy=default_policy)))
+            meta = b" ".join(x[0] if isinstance(x, tuple) else x for x in msg_data
+                             if isinstance(x, bytes) or (isinstance(x, tuple) and isinstance(x[0], bytes)))
+            gm_id = re.search(rb"X-GM-MSGID (\d+)", meta)
+            if self.gmail and not gm_id:
+                raise RuntimeError("Missing provider message ID; cannot identify this delivery")
+            result.append(IncomingMail(mailbox, uid, email.message_from_bytes(raw, policy=default_policy),
+                                       gm_id.group(1) if gm_id else b""))
         return result
 
-    def mark_processed(self, mail: IncomingMail) -> None:
-        self.imap.select(_quote(mail.mailbox))
+    def _check(self, response, action):
+        if response[0] != "OK":
+            raise RuntimeError(f"IMAP {action} was not acknowledged")
+        return response[1]
+
+    def _folder(self, flag):
+        lines = self._check(self.imap.list(), "LIST")
+        for raw in lines or []:
+            text = raw.decode("ascii") if isinstance(raw, bytes) else str(raw)
+            if flag in text.split(")", 1)[0].split("(")[-1].split():
+                match = re.search(r'"([^"]+)"\s*$', text) or re.search(r"(\S+)\s*$", text)
+                if match:
+                    return match.group(1)
+        raise RuntimeError(f"IMAP special-use folder {flag} not found")
+
+    def _select(self, folder):
+        self._check(self.imap.select(_quote(folder)), "SELECT")
+
+    def _search_id(self, folder, msg_id):
+        self._select(folder)
+        rows = self._check(self.imap.uid("SEARCH", None, "HEADER", "Message-ID", _quote(msg_id)), "SEARCH")
+        return (rows[0] or b"").split() if rows else []
+
+    def already_sent(self, mail):
+        return bool(self._search_id(self._folder(r"\Sent"), mail.reply_id()))
+
+    def _outbox_exists(self):
+        return any(self._check(self.imap.list('""', _quote(OUTBOX)), "outbox LIST") or [])
+
+    def queued_reply(self, mail):
+        if not self._outbox_exists():
+            return None
+        ids = self._search_id(OUTBOX, mail.reply_id())
+        if not ids:
+            return None
+        rows = self._check(self.imap.uid("FETCH", ids[-1], "(BODY.PEEK[])"), "outbox FETCH")
+        raw = next((x[1] for x in rows if isinstance(x, tuple)), None)
+        if not raw:
+            raise RuntimeError("Outbox reply no longer readable")
+        return email.message_from_bytes(raw, policy=default_policy)
+
+    def queue_reply(self, mail, reply):
+        # Save the *exact* reply inside this private mailbox, not in the public repository.
+        if not self._outbox_exists():
+            self._check(self.imap.create(_quote(OUTBOX)), "outbox CREATE")
+        self._check(self.imap.append(_quote(OUTBOX), None, None, reply.as_bytes(policy=SMTP)), "outbox APPEND")
         if self.gmail:
-            typ, _ = self.imap.uid("STORE", mail.uid, "+X-GM-LABELS", f"({PROCESSED_LABEL})")
-            if typ == "OK":
-                return
-        self.imap.uid("STORE", mail.uid, "+FLAGS", "(\\Seen)")
+            self._select(mail.mailbox)
+            self._check(self.imap.uid("STORE", mail.uid, "+X-GM-LABELS", f"({PENDING_LABEL})"), "pending label")
+
+    def delivery_flag(self, mail, mark=None):
+        # A star on our private outbox copy means SMTP might already have accepted it.
+        ids = self._search_id(OUTBOX, mail.reply_id())
+        if not ids:
+            raise RuntimeError("No durable outbox reply")
+        if mark is None:
+            rows = self._check(self.imap.uid("FETCH", ids[-1], "(FLAGS)"), "outbox flags")
+            if not rows or not isinstance(rows[0], bytes) or b"FLAGS" not in rows[0]:
+                raise RuntimeError("Cannot read outbox status")
+            return b"\\Flagged" in imaplib.ParseFlags(rows[0])
+        self._check(self.imap.uid("STORE", ids[-1], "+FLAGS" if mark else "-FLAGS", "(\\Flagged)"),
+                    "outbox send status")
+
+    def mark_processed(self, mail: IncomingMail) -> None:
+        self._select(mail.mailbox)
+        if self.gmail:
+            # Gmail reads *labels*, not Seen, when selecting outstanding requests.
+            self._check(self.imap.uid("STORE", mail.uid, "+X-GM-LABELS", f"({PROCESSED_LABEL})"), "processed label")
+        else:
+            self._check(self.imap.uid("STORE", mail.uid, "+FLAGS", "(\\Seen)"), "Seen")
 
     def close(self) -> None:
         try:
@@ -318,7 +402,7 @@ def build_reply(mail: IncomingMail, own_address: str, body_markdown: str) -> Ema
     reply["Subject"] = subject if subject.lower().startswith("re:") else f"Re: {subject}"
     reply["From"] = f"Neuro Leaderboard <{own_address}>"
     reply["To"] = to_addr
-    reply["Message-ID"] = make_msgid(domain=own_address.split("@")[-1])
+    reply["Message-ID"] = mail.reply_id()
     reply["Auto-Submitted"] = "auto-replied"
     if mail.message_id:
         reply["In-Reply-To"] = mail.message_id
@@ -331,10 +415,25 @@ def build_reply(mail: IncomingMail, own_address: str, body_markdown: str) -> Ema
     return reply
 
 
+class UncertainSMTP(RuntimeError):
+    """Connection lost before the SMTP DATA response could be observed."""
+
+
 def send_mail(address: str, app_password: str, message: EmailMessage, *, host: str = "smtp.gmail.com") -> None:
-    with smtplib.SMTP_SSL(host, 465, context=ssl.create_default_context(), timeout=30) as smtp:
+    smtp = smtplib.SMTP_SSL(host, 465, context=ssl.create_default_context(), timeout=30)
+    try:
         smtp.login(address, app_password)
-        smtp.send_message(message)
+        try:
+            smtp.send_message(message)
+        except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused, smtplib.SMTPNotSupportedError):
+            raise  # explicit refusal, safe to retry this exact reply later
+        except (OSError, smtplib.SMTPException) as exc:
+            raise UncertainSMTP("Unknown DATA acknowledgement; reconcile via Sent") from exc
+    finally:
+        try:
+            smtp.quit()
+        except (OSError, smtplib.SMTPException):
+            smtp.close()  # QUIT is not the delivery acknowledgement
 
 
 # --------------------------------------------------------------------------------------------
@@ -373,8 +472,53 @@ def handle_mail(
         git_committer=git_committer,
         repo_root=repo_root,
         codec=codec,
+        mail_receipt=mail.key(),
     )
     return "processed", result, collector
+
+
+def process_delivery(box, mail, address, app_password, *, codec, secret, admin_password, committer, repo_root,
+                     on_accepted):
+    if is_automated(mail, address):
+        return
+    if not _SUBJECT_HINT_RE.search(mail.subject) and not find_code_candidates(extract_message_text(mail.message)):
+        return
+    # A lost SMTP acknowledgement or a label failure must not produce a rejection on retry.
+    if box.already_sent(mail):
+        finish_delivery(box, mail)
+        return
+    reply = box.queued_reply(mail)
+    if reply is None:
+        status, result, collector = handle_mail(mail, codec=codec, secret=secret, admin_password=admin_password,
+                                               git_committer=committer, repo_root=repo_root)
+        if status != "processed" or result is None or collector is None:
+            return
+        if result.accepted:
+            on_accepted()  # make Pages independent of delivery and label acknowledgement
+        reply = build_reply(mail, address, "\n\n".join(collector.comments))
+        if reply is None:
+            raise RuntimeError("No valid reply address; delivery is pending")
+        box.queue_reply(mail, reply)
+    if box.delivery_flag(mail):
+        raise UncertainSMTP("Previous send is unconfirmed; check Sent and private outbox before clearing its star")
+    box.delivery_flag(mail, True)  # persist *before* SMTP, including crash between DATA and IMAP
+    try:
+        send_mail(address, app_password, reply)
+    except UncertainSMTP:
+        raise  # keep flagged; next run checks Sent before any further send
+    except Exception:
+        box.delivery_flag(mail, False)
+        raise
+    finish_delivery(box, mail)
+
+
+def finish_delivery(box, mail):
+    box.mark_processed(mail)  # the authoritative acknowledgement; never swallow its failure
+    try:
+        if box.queued_reply(mail) is not None:
+            box.delivery_flag(mail, False)
+    except Exception:
+        LOGGER.warning("Reply delivered; could not clear the private outbox star for uid=%s", mail.uid.decode())
 
 
 def _write_output(changed: bool) -> None:
@@ -399,47 +543,22 @@ def main() -> int:
 
     codec = ps.load_leaderboard_codec()
     committer = ps.GitCommitter(repo_root=ps.REPO_ROOT)
-    changed = False
+    _write_output(False)
     failed = False
-
     box = GmailMailbox(address, app_password)
     try:
         for mailbox in box.mailboxes():
             for mail in box.fetch_unprocessed(mailbox, lookback):
-                if is_automated(mail, address):
-                    continue
                 try:
-                    status, result, collector = handle_mail(
-                        mail,
-                        codec=codec,
-                        secret=secret,
-                        admin_password=admin_password,
-                        git_committer=committer,
-                        repo_root=ps.REPO_ROOT,
-                    )
+                    process_delivery(box, mail, address, app_password, codec=codec, secret=secret,
+                                     admin_password=admin_password, committer=committer, repo_root=ps.REPO_ROOT,
+                                     on_accepted=lambda: _write_output(True))
                 except Exception:
-                    # Most likely a push race; leave the mail unprocessed and retry on the next run.
-                    LOGGER.exception("Failed to process message uid=%s in %s", mail.uid.decode(), mailbox)
+                    # Leave pending. Other independent deliveries must not be blocked by this one.
+                    LOGGER.exception("Delivery failed for uid=%s; will retry", mail.uid.decode())
                     failed = True
-                    break
-                if status == "skipped" or result is None or collector is None:
-                    continue
-                LOGGER.info("Message uid=%s in %s -> %s", mail.uid.decode(), mailbox, result.reason)
-                changed = changed or result.accepted
-                if collector.comments:
-                    reply = build_reply(mail, address, "\n\n".join(collector.comments))
-                    if reply is not None:
-                        try:
-                            send_mail(address, app_password, reply)
-                        except Exception:
-                            LOGGER.exception("Could not send reply for uid=%s", mail.uid.decode())
-                box.mark_processed(mail)
-            if failed:
-                break
     finally:
         box.close()
-
-    _write_output(changed)
     return 1 if failed else 0
 
 

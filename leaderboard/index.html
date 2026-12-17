@@ -74,7 +74,7 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Отправить через GitHub
+                Через GitHub (нужен вход)
               </a>
               <a
                 id="lb-hero-gmail"
@@ -106,29 +106,11 @@
           class="lb-main-flow"
           aria-live="off"
         >
-          <section
-            class="lb-skeleton"
-            aria-busy="true"
-            aria-label="Загрузка таблицы лидеров"
-            data-testid="lb-skeleton"
-          >
-            <div class="lb-skeleton-stats">
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-            </div>
-            <div class="lb-skeleton-podium">
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-              <div class="lb-skeleton-card"></div>
-            </div>
-            <div class="lb-skeleton-list">
-              <div class="lb-skeleton-row"></div>
-              <div class="lb-skeleton-row"></div>
-              <div class="lb-skeleton-row"></div>
-              <div class="lb-skeleton-row"></div>
-            </div>
+          <section id="lb-static-fallback" class="lb-export-card">
+            <p id="lb-startup-status" role="status">Загрузка рейтинга… Если он не появится (например, отключён JavaScript), откройте статичную таблицу. <span lang="en">Loading the leaderboard… If it does not appear (for example, JavaScript is disabled), view the static table.</span></p>
+            <a href="https://github.com/NweroAI/nwero-leaderboard/blob/main/leaderboard/LEADERBOARD.md">
+              Открыть статичную таблицу · <span lang="en">View the static leaderboard</span>
+            </a>
           </section>
         </main>
 
@@ -142,10 +124,10 @@
             <div>
               <h2 id="lb-cta-heading" class="lb-export-title">Хотите попасть в таблицу?</h2>
               <p id="lb-cta-subtitle" class="lb-export-subtitle">
-                Отправьте одноразовый код из приложения Neuro через GitHub или по почте. Аккаунт не нужен.
+                Войдите в GitHub, чтобы отправить одноразовый код из Neuro через Issue. Без аккаунта GitHub отправьте код по почте.
               </p>
             </div>
-            <span id="lb-cta-badge" class="lb-export-badge">БЕЗ АККАУНТА</span>
+            <span id="lb-cta-badge" class="lb-export-badge">ПОЧТА БЕЗ GITHUB</span>
           </div>
           <p class="lb-cta-howto-line"><a id="lb-cta-howto" class="lb-cta-howto" href="#lb-onboarding-slot">Как попасть в таблицу ↑</a></p>
           <div class="lb-export-actions">
@@ -156,7 +138,7 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              Отправить через GitHub
+              Через GitHub (нужен вход)
             </a>
             <a
               id="lb-cta-gmail"
@@ -220,6 +202,6 @@
     <div id="lb-drawer-root"></div>
     <div id="lb-modal-root"></div>
 
-    <script type="module" src="./app.js?v=20261211a"></script>
+    <script type="module" src="./startup.mjs?v=20261217a"></script>
   </body>
 </html>

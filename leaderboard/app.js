@@ -9,7 +9,7 @@ import {
   parseProfileHash,
   revealOnboarding,
   createShareButton,
-} from './features/onboarding.mjs?v=20261211a';
+} from './features/onboarding.mjs?v=20261217a';
 import { renderNextGoals } from './features/next-goals.mjs?v=20261211a';
 import { openRarestReveal, rarestHint } from './features/rarest-reveal.mjs?v=20261211a';
 import {
@@ -81,15 +81,16 @@ const I18N = Object.freeze({
     langAria: 'Переключить язык на английский (Switch to English)',
     heroTitle: 'NEURO LEADERBOARD',
     heroSubtitle: 'Глобальный рейтинг достижений Neuro · 52 ачивки · 90 уровней',
-    submitGithub: 'Отправить через GitHub',
-    submitGmail: 'Отправить через Gmail',    submitEmail: 'Отправить по почте',
+    submitGithub: 'Через GitHub (нужен вход)',
+    submitGmail: 'Отправить через Gmail',
+    submitEmail: 'Отправить по почте',
     sourceCache: 'Локальный кэш',
     sourceOffline: 'Офлайн-снимок',
-    sourceUpdatedPrefix: 'Обновлено:',
+    sourceUpdatedPrefix: 'Сохранено:',
     sourceOfflineNote: 'Не удалось получить свежий leaderboard.json — показана сохранённая копия.',
     ctaTitle: 'Хотите попасть в таблицу?',
-    ctaSubtitle: 'Отправьте одноразовый код из приложения Neuro через GitHub или по почте. Аккаунт не нужен.',
-    ctaBadge: 'БЕЗ АККАУНТА',
+    ctaSubtitle: 'Войдите в GitHub, чтобы отправить одноразовый код из Neuro через Issue. Без аккаунта GitHub отправьте код по почте.',
+    ctaBadge: 'ПОЧТА БЕЗ GITHUB',
     ctaHowTo: 'Как попасть в таблицу ↑',
     statsSectionAria: 'Статистика сообщества',
     statPlayersLabel: 'Игроков в рейтинге',
@@ -226,7 +227,7 @@ const I18N = Object.freeze({
     profileOpenDrawer: 'Мои ачивки (открытые / закрытые)',
     profileLogout: 'Выйти',
     profileNotRanked: 'Ещё не в таблице',
-    profileSubmitCodeGh: 'Отправить этот код через GitHub',
+    profileSubmitCodeGh: 'Через GitHub (нужен вход)',
     profileSubmitCodeEmail: 'Отправить по почте',
     profileEmptyCodeError: 'Вставьте код из «Настройки → Лидерборд» в приложении Neuro.',
     devBtnLabel: '⚙ Dev',
@@ -271,14 +272,14 @@ const I18N = Object.freeze({
     devCopyCommand: 'Копировать команду',
     devCopiedFlash: 'Скопировано!',
     devSignError: 'Не удалось подписать команду разработчика.',
-    noMailModalTitle: '✦ Почтовый клиент не найден',
-    noMailLead: 'Похоже, на вашем ПК не установлен почтовый клиент',
+    noMailModalTitle: 'Отправка по почте',
+    noMailLead: 'Выберите, где открыть черновик письма',
     noMailSub:
-      'В Windows не назначена программа для ссылок mailto: (например, Outlook или Thunderbird), поэтому отправка напрямую не сработала. Отправьте код через Gmail в браузере или скопируйте адрес вручную:',
+      'Откройте своё почтовое приложение или Gmail в браузере. Можно также скопировать адрес и отправить код самостоятельно.',
     noMailOpenGmail: 'Открыть Gmail в браузере ↗',
     noMailCopyAddr: 'Скопировать адрес',
     noMailCopiedAddr: 'Адрес скопирован!',
-    noMailTrySystem: 'Всё равно открыть mailto:',
+    noMailTrySystem: 'Открыть почтовое приложение',
     noMailOr: 'или',
     footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · ПРИВАТНЫЕ ПОДПИСАННЫЕ СНИМКИ',
     footerRepo: 'GitHub Репозиторий',
@@ -296,7 +297,7 @@ const I18N = Object.freeze({
     langAria: 'Switch language to Russian (Переключить на русский)',
     heroTitle: 'NEURO LEADERBOARD',
     heroSubtitle: 'Global Neuro Achievements Ranking · 52 Achievements · 90 Levels',
-    submitGithub: 'Send via GitHub',
+    submitGithub: 'Via GitHub (sign-in required)',
     submitGmail: 'Send via Gmail',
     submitEmail: 'Send by email',
     sourceCache: 'Local Cache',
@@ -304,8 +305,8 @@ const I18N = Object.freeze({
     sourceUpdatedPrefix: 'Cached:',
     sourceOfflineNote: 'Could not reach live leaderboard.json — showing last cached snapshot.',
     ctaTitle: 'Want to join the leaderboard?',
-    ctaSubtitle: 'Send the single-use code from the Neuro app via GitHub or by email. No account needed.',
-    ctaBadge: 'NO ACCOUNT NEEDED',
+    ctaSubtitle: 'Sign in to GitHub to submit your single-use Neuro code via an issue, or email it without a GitHub account.',
+    ctaBadge: 'EMAIL WITHOUT GITHUB',
     ctaHowTo: 'How to join ↑',
     statsSectionAria: 'Community statistics',
     statPlayersLabel: 'Ranked Players',
@@ -442,7 +443,7 @@ const I18N = Object.freeze({
     profileOpenDrawer: 'My Achievements (Unlocked / Locked)',
     profileLogout: 'Sign Out',
     profileNotRanked: 'Not on board yet',
-    profileSubmitCodeGh: 'Send this code via GitHub',
+    profileSubmitCodeGh: 'Via GitHub (sign-in required)',
     profileSubmitCodeEmail: 'Send by email',
     profileEmptyCodeError: 'Paste a code exported from Neuro (Settings → Leaderboard).',
     devBtnLabel: '⚙ Dev',
@@ -487,14 +488,14 @@ const I18N = Object.freeze({
     devCopyCommand: 'Copy Command',
     devCopiedFlash: 'Copied!',
     devSignError: 'Could not sign developer moderation command.',
-    noMailModalTitle: '✦ No Mail Client Installed',
-    noMailLead: 'No desktop mail client is configured on this device',
+    noMailModalTitle: 'Send by email',
+    noMailLead: 'Choose where to open your email draft',
     noMailSub:
-      'Your system has no default handler for mailto: links (such as Outlook or Thunderbird), so launching an email app did not work. Use Gmail in your browser or copy the address manually:',
+      'Open your email app or Gmail in the browser. You can also copy the address and send the code yourself.',
     noMailOpenGmail: 'Open Gmail in Browser ↗',
     noMailCopyAddr: 'Copy Address',
     noMailCopiedAddr: 'Address copied!',
-    noMailTrySystem: 'Try mailto: anyway',
+    noMailTrySystem: 'Open email app',
     noMailOr: 'or',
     footerCopy: 'NEURO ACHIEVEMENTS LEADERBOARD · PRIVACY-FIRST SIGNED SNAPSHOTS',
     footerRepo: 'GitHub Repository',
@@ -726,9 +727,18 @@ function buildPrefilledGithubSubmitUrl(code, title = '', showcase = '') {
   return `https://github.com/NweroAI/nwero-leaderboard/issues/new?${params.toString()}`;
 }
 
+function emailSubmissionBody(code, showcase) {
+  return code ? withShowcaseLine(`Neuro Leaderboard Single-Use Submission Code:\n\n${code}\n`, showcase) : '';
+}
+
+function buildMailtoSubmitUrl(code, showcase = '') {
+  const body = emailSubmissionBody(code, showcase);
+  return body ? `${EMAIL_SUBMIT_URL}&body=${encodeURIComponent(body)}` : EMAIL_SUBMIT_URL;
+}
+
 function buildPrefilledEmailSubmitUrl(code, showcase = '') {
   const subject = '[Leaderboard Submission] Neuro';
-  const body = code ? withShowcaseLine(`Neuro Leaderboard Single-Use Submission Code:\n\n${code}\n`, showcase) : '';
+  const body = emailSubmissionBody(code, showcase);
   return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
     'achievementsnwero@gmail.com'
   )}&su=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
@@ -810,13 +820,19 @@ function applyLang(nextLang, persist = true) {
   document.documentElement.setAttribute('lang', state.lang);
   if (persist) {
     safeStorageSet(STORAGE_KEYS.lang, state.lang);
+    // A shared language override applies on arrival, not after another manual choice.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('lang')) {
+      url.searchParams.set('lang', state.lang);
+      window.history.replaceState(window.history.state, '', url);
+    }
   }
   mountedShell = null;
   syncStaticChrome();
   renderBanners();
   renderDevStatusStrip();
   renderProfileCard();
-  renderOnboarding(state.lang);
+  renderOnboarding(state.lang, onEmailLinkClick);
   renderMain();
   if (state.drawerPidHash || state.drawerCustomRecord) {
     renderDrawer();
@@ -923,7 +939,10 @@ function renderBanners() {
 
   if (state.sourceMode === 'cache' || state.sourceMode === 'offline') {
     const sourceLabel = state.sourceMode === 'cache' ? tr.sourceCache : tr.sourceOffline;
-    const stamp = state.cachedAt ? ` ${formatDateShort(state.cachedAt)} ·` : '';
+    const saved = Date.parse(state.cachedAt);
+    const stamp = Number.isFinite(saved)
+      ? new Intl.DateTimeFormat(state.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(saved)
+      : '';
     nodes.push(
       el(
         'div',
@@ -942,7 +961,7 @@ function renderBanners() {
           el('span', { className: 'lb-source-square', 'aria-hidden': 'true' }),
           el('span', null, sourceLabel)
         ),
-        el('span', { className: 'lb-offline-meta' }, `${tr.sourceUpdatedPrefix}${stamp} ${tr.sourceOfflineNote}`),
+        el('span', { className: 'lb-offline-meta' }, stamp ? `${tr.sourceUpdatedPrefix} ${stamp} · ${tr.sourceOfflineNote}` : tr.sourceOfflineNote),
         el(
           'div',
           { className: 'lb-offline-actions' },
@@ -951,7 +970,7 @@ function renderBanners() {
             {
               type: 'button',
               className: `lb-btn lb-btn--sm lb-btn-refresh${state.loading ? ' is-loading' : ''}`,
-              onClick: () => void loadLiveLeaderboard({ manual: true }),
+              onClick: () => void loadLiveLeaderboard(),
             },
             state.loading ? tr.refreshing : tr.refresh
           )
@@ -1349,9 +1368,8 @@ function renderProfileCard() {
         'a',
         {
           className: 'lb-btn lb-btn--email',
-          href: buildPrefilledEmailSubmitUrl(code, profileShowcaseChoice),
-          target: '_blank',
-          rel: 'noopener noreferrer',
+          href: buildMailtoSubmitUrl(code, profileShowcaseChoice),
+          onClick: onEmailLinkClick,
           dataset: { testid: 'lb-profile-submit-email' },
         },
         tr.profileSubmitCodeEmail
@@ -1373,7 +1391,7 @@ function renderProfileCard() {
         );
         card.querySelector('[data-testid="lb-profile-submit-email"]')?.setAttribute(
           'href',
-          buildPrefilledEmailSubmitUrl(code, id)
+          buildMailtoSubmitUrl(code, id)
         );
       },
     })
@@ -1458,7 +1476,7 @@ function openDevAuthModal(triggerEl = null) {
   renderModal();
 }
 
-function openNoMailClientModal({ mailtoUrl = EMAIL_SUBMIT_URL, gmailUrl = GMAIL_SUBMIT_URL, triggerEl = null } = {}) {
+function openEmailOptionsModal({ mailtoUrl = EMAIL_SUBMIT_URL, gmailUrl = GMAIL_SUBMIT_URL, triggerEl = null } = {}) {
   state.modalTriggerEl = triggerEl || document.activeElement;
   state.activeModal = {
     type: 'no-mail',
@@ -2152,7 +2170,7 @@ function buildErrorSection() {
           {
             type: 'button',
             className: 'lb-btn lb-btn--primary lb-btn-refresh',
-            onClick: () => void loadLiveLeaderboard({ manual: true }),
+            onClick: () => void loadLiveLeaderboard(),
           },
           tr.errorRetry
         )
@@ -3739,7 +3757,7 @@ function saveCachedLiveSnapshot(records) {
   return nowIso;
 }
 
-async function loadLiveLeaderboard({ manual = false } = {}) {
+async function loadLiveLeaderboard() {
   if (activeFetchController) {
     activeFetchController.abort();
   }
@@ -3779,15 +3797,12 @@ async function loadLiveLeaderboard({ manual = false } = {}) {
     if (activeFetchController !== controller) return;
     state.loading = false;
 
-    if (state.liveRecords !== null && manual) {
-      state.sourceMode = 'offline';
-      state.error = null;
-    } else if (state.liveRecords !== null) {
+    if (state.liveRecords !== null) {
       state.sourceMode = 'offline';
       state.error = null;
     } else {
-      const cached = err instanceof SyntaxError || err instanceof TypeError ? null : readCachedLiveSnapshot();
-      if (cached && cached.records.length > 0) {
+      const cached = readCachedLiveSnapshot();
+      if (cached !== null) {
         state.liveRecords = cached.records;
         state.cachedAt = cached.cachedAt;
         state.sourceMode = 'cache';
@@ -3849,7 +3864,7 @@ async function resolveMyPidHash(params) {
 }
 
 const onRefreshClick = () => {
-  void loadLiveLeaderboard({ manual: true });
+  void loadLiveLeaderboard();
 };
 
 const onThemeClick = () => {
@@ -3860,13 +3875,12 @@ const onLangClick = () => {
   applyLang(state.lang === 'ru' ? 'en' : 'ru', true);
 };
 
-const onNoMailLinkClick = (event) => {
-  if (event && typeof event.preventDefault === 'function') {
-    event.preventDefault();
-  }
+const onEmailLinkClick = (event) => {
+  if (event.defaultPrevented || event.button > 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
   const code = state.myProfile?.code || '';
-  openNoMailClientModal({
-    mailtoUrl: event?.currentTarget?.getAttribute('href') || EMAIL_SUBMIT_URL,
+  openEmailOptionsModal({
+    mailtoUrl: buildMailtoSubmitUrl(code, profileShowcaseChoice),
     gmailUrl: code ? buildPrefilledEmailSubmitUrl(code, profileShowcaseChoice) : GMAIL_SUBMIT_URL,
     triggerEl: event?.currentTarget || null,
   });
@@ -3935,8 +3949,8 @@ async function initApp() {
 
   for (const emailId of ['lb-hero-email', 'lb-cta-email', 'lb-footer-email']) {
     const emailEl = document.getElementById(emailId);
-    emailEl?.removeEventListener('click', onNoMailLinkClick);
-    emailEl?.addEventListener('click', onNoMailLinkClick);
+    emailEl?.removeEventListener('click', onEmailLinkClick);
+    emailEl?.addEventListener('click', onEmailLinkClick);
   }
 
   if (window.matchMedia) {
@@ -3958,18 +3972,10 @@ async function initApp() {
   renderBanners();
   renderDevStatusStrip();
   renderProfileCard();
-  renderOnboarding(state.lang);
+  renderOnboarding(state.lang, onEmailLinkClick);
   renderModal();
   renderMain();
-  await loadLiveLeaderboard({ manual: false });
+  await loadLiveLeaderboard();
 }
 
 export { initApp };
-
-if (typeof document !== 'undefined' && !globalThis.__NWERO_LB_MANUAL_INIT__) {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => void initApp());
-  } else {
-    void initApp();
-  }
-}
